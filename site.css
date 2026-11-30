@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.css v1.35.0: alleen wat Webflow niet zelf kan. Bron: site.css in WEAREBORING/bontgenoten-festival. */
+/* Bontgenoten Festival site.css v1.37.0: alleen wat Webflow niet zelf kan. Bron: site.css in WEAREBORING/bontgenoten-festival. */
 
 /* Vloeiende root-fontgrootte: 1rem = 16px op het ontwerpformaat (1440 x 900) en daaronder. Groter alleen als het scherm
    zowel breder als hoger is, tot 18px; zo past een sectie ook op een breed maar laag scherm.
@@ -27,6 +27,10 @@ body {
    ruimte voor stokken en accenten zonder de regel hoger te maken */
 .bgf-word-mask { display: inline-block; overflow: clip; padding: 0.15em 0; margin: -0.15em 0; }
 .bgf-word { display: inline-block; }
+/* Maskers (.bgf-word-mask en de tekenmaskers van SplitText: inline-block met overflow: clip, zonder class). Safari zet de basislijn van
+   zo'n blok op de onderrand, dus de letters stonden een onderkast-staart hoger en elke regel werd hoger (naam in de line-up, FAQ-titel,
+   dagknoppen en tabs; BORING 2026-11-30). Bovenaan uitlijnen geeft in alle browsers dezelfde regel als gewone tekst. */
+.bgf-word-mask, [aria-hidden="true"][style*="overflow: clip"] { vertical-align: top; }
 
 /* Smooth scroll (Lenis, gestart door site.js op data-bgf-lenis): de stijl die Lenis nodig heeft; zonder Lenis doet dit niets */
 html.lenis, html.lenis body { height: auto; }
