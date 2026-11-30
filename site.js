@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.38.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.39.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -351,30 +351,39 @@
      van Figma (galerij optie 2, 642:2786: 7 plekken in een blok van 1440 x 1104, staand 204 x 272 of liggend 318 x 212, snelheid 0.6/1/1.3).
      Foto 8 begint het patroon opnieuw een blok lager, gespiegeld, dus de klant kan foto's toevoegen of weghalen zonder iets in te stellen;
      de lijst wordt zo hoog als nodig en de titel blijft ondertussen in het midden staan (sticky, Webflow). Snelheid gaat als
-     data-bgf-speed naar data-bgf-parallax. Vanaf 992px; daaronder het raster van 2 kolommen uit Webflow. */
-  var COLLAGE = [
-    { x: 1188, y: 80, w: 204, s: 1 }, { x: 162, y: 150, w: 318, s: 0.6 }, { x: 846, y: 210, w: 204, s: 0.6 }, { x: 276, y: 600, w: 204, s: 1.3 },
-    { x: 1074, y: 680, w: 318, s: 0.6 }, { x: 48, y: 760, w: 204, s: 1 }, { x: 618, y: 850, w: 318, s: 1 }
-  ];
+     data-bgf-speed naar data-bgf-parallax. Onder 992px (BORING 2026-11-30, mobiel punt 4) een eigen patroon in een blok van 390 breed:
+     groter, en sommige foto's hangen tot de helft buiten de rand (de sectie knipt, overflow: clip). l = liggend (3:2), anders staand (3:4). */
+  var COLLAGE = { w: 1440, h: 1104, spots: [
+    { x: 1188, y: 80, w: 204, s: 1 }, { x: 162, y: 150, w: 318, l: 1, s: 0.6 }, { x: 846, y: 210, w: 204, s: 0.6 }, { x: 276, y: 600, w: 204, s: 1.3 },
+    { x: 1074, y: 680, w: 318, l: 1, s: 0.6 }, { x: 48, y: 760, w: 204, s: 1 }, { x: 618, y: 850, w: 318, l: 1, s: 1 }
+  ] };
+  var COLLAGE_PHONE = { w: 390, h: 1400, spots: [
+    { x: 236, y: 40, w: 170, s: 1 }, { x: -64, y: 250, w: 240, l: 1, s: 0.6 }, { x: 200, y: 470, w: 150, s: 1.3 }, { x: 24, y: 640, w: 150, s: 1 },
+    { x: 210, y: 820, w: 240, l: 1, s: 0.6 }, { x: -40, y: 1010, w: 160, s: 1.3 }, { x: 170, y: 1180, w: 170, s: 1 }
+  ] };
   each('[data-bgf-collage]', function (list) {
-    var wide = window.matchMedia('(min-width: 992px)');
+    var wide = window.matchMedia('(min-width: 992px)'), lastWidth = 0;
     var section = list.closest('section'), after = section && section.nextElementSibling, LEAD = 0.45;   // afgesteld (BORING 2026-11-30: iets later): de snelle foto's (parallax) staan dan net onder de bovenrand
     function layout() {
+      // alleen bij een andere breedte: iOS stuurt resize bij elke in- en uitklap van de adresbalk
+      if (window.innerWidth === lastWidth) return;
+      lastWidth = window.innerWidth;
+      var P = wide.matches ? COLLAGE : COLLAGE_PHONE;
       // het slot van Webflow zet de foto's in een kale <div> (site.css: display contents)
       var root = list.children.length === 1 && !list.children[0].className ? list.children[0] : list;
-      var items = [].slice.call(root.children), k = list.clientWidth / 1440, bottom = 0, spread = 0, lift = 0;
+      var items = [].slice.call(root.children), k = list.clientWidth / P.w, bottom = 0, spread = 0, lift = 0;
       var host = list.closest('[data-bgf-parallax]'), distance = host && !reduce.matches ? num(host, 'data-bgf-parallax', 250) : 0;
       // ruimte boven: een trage foto begint (1 - s) × distance boven zijn plek; staat hij hoog in het eerste blok, dan zakt alles zoveel
       // dat de bovenkant van de kaart hem niet afknipt (BORING 2026-11-27, sterkere parallax)
-      items.forEach(function (el, i) { var p = COLLAGE[i % 7]; if (i < 7) lift = Math.max(lift, (1 - p.s) * distance - p.y * k); });
+      var n = P.spots.length;
+      items.forEach(function (el, i) { var p = P.spots[i % n]; if (i < n) lift = Math.max(lift, (1 - p.s) * distance - p.y * k); });
       items.forEach(function (el, i) {
-        if (!wide.matches) { el.style.left = el.style.top = el.style.width = el.style.aspectRatio = ''; el.removeAttribute('data-bgf-speed'); return; }
-        var p = COLLAGE[i % 7], block = Math.floor(i / 7), portrait = p.w < 300, h = portrait ? p.w * 4 / 3 : p.w * 2 / 3;
-        var x = block % 2 ? 1440 - p.x - p.w : p.x, y = block * 1104 + p.y;   // elk tweede blok gespiegeld
-        el.style.left = (x / 14.4) + '%';
+        var p = P.spots[i % n], block = Math.floor(i / n), h = p.l ? p.w * 2 / 3 : p.w * 4 / 3;
+        var x = block % 2 ? P.w - p.x - p.w : p.x, y = block * P.h + p.y;   // elk tweede blok gespiegeld
+        el.style.left = (x / P.w * 100) + '%';
         el.style.top = (y * k + lift) + 'px';
-        el.style.width = (p.w / 14.4) + '%';
-        el.style.aspectRatio = portrait ? '3 / 4' : '3 / 2';
+        el.style.width = (p.w / P.w * 100) + '%';
+        el.style.aspectRatio = p.l ? '3 / 2' : '3 / 4';
         el.setAttribute('data-bgf-speed', p.s);
         bottom = Math.max(bottom, y + h);
         spread = Math.max(spread, Math.abs(p.s - 1) * distance);
@@ -383,8 +392,8 @@
       // + ruimte voor de titel (sticky, schermhoog). BORING 2026-11-30: de titel blijft staan en de volgende sectie (video) schuift eroverheen:
       // die begint een scherm eerder (margin-top -100vh) en komt onderin binnen als de laatste foto's bijna boven uit beeld zijn
       // hij dekt het scherm voordat de titel vertrekt. Zonder volgende sectie: 1.25 titelhoogte zoals eerst.
-      var title = list.parentNode.querySelector('.gallery_title'), overlap = wide.matches && items.length && after;
-      list.style.height = wide.matches && items.length ? ((bottom + 80) * k + lift + spread + (title ? title.offsetHeight * (overlap ? 2 - LEAD : 1.25) : 0)) + 'px' : '';
+      var title = list.parentNode.querySelector('.gallery_title'), overlap = items.length && after;
+      list.style.height = items.length ? ((bottom + 80) * k + lift + spread + (title ? title.offsetHeight * (overlap ? 2 - LEAD : 1.25) : 0)) + 'px' : '';
       // shortcut: de pin-spacer van data-bgf-lock neemt deze marge over bij het aanmaken; wie over 992px heen schaalt, moet herladen
       if (after) after.style.marginTop = overlap ? '-100vh' : '';
     }
@@ -414,26 +423,25 @@
 
   /* data-bgf-parallax (Section - Gallery): kinderen met data-bgf-speed bewegen anders mee met scrollen.
      1 = gewoon mee, kleiner = trager (zakt, zoals de titel), groter = sneller (stijgt, zoals de foto's). De waarde van
-     data-bgf-parallax is de afstand in px per 1 snelheidsverschil (standaard 250). Alleen vanaf 992px en zonder reduced motion. */
+     data-bgf-parallax is de afstand in px per 1 snelheidsverschil (standaard 250). Op alle breedtes (sinds BORING 2026-11-30 ook telefoons),
+     zonder reduced motion. */
   if (document.querySelector('[data-bgf-parallax]') && !reduce.matches) withGsap(function (gsap) {
-    gsap.matchMedia().add('(min-width: 992px)', function () {
-      each('[data-bgf-parallax]', function (wrap) {
-        var distance = num(wrap, 'data-bgf-parallax', 250);
-        wrap.querySelectorAll('[data-bgf-speed]').forEach(function (el) {
-          var shift = ((parseFloat(el.getAttribute('data-bgf-speed')) || 1) - 1) * distance;
-          gsap.fromTo(el, { y: shift }, { y: -shift, ease: 'none',
-            scrollTrigger: { trigger: wrap, start: 'top bottom', end: 'bottom top', scrub: true } });
-        });
+    each('[data-bgf-parallax]', function (wrap) {
+      var distance = num(wrap, 'data-bgf-parallax', 250);
+      wrap.querySelectorAll('[data-bgf-speed]').forEach(function (el) {
+        var shift = ((parseFloat(el.getAttribute('data-bgf-speed')) || 1) - 1) * distance;
+        gsap.fromTo(el, { y: shift }, { y: -shift, ease: 'none',
+          scrollTrigger: { trigger: wrap, start: 'top bottom', end: 'bottom top', scrub: true } });
       });
     });
   }, ['ScrollTrigger']);
 
   /* data-bgf-gradient (Section - Hero): ODB's jubileumverloop live met WebGL2 (gradient.js, alleen hier geladen). Waarde = preset
-     (standaard bgf-hero: stilstaande 10, stroken volgen de muis, lens rond de cursor). Alleen met muis, zonder reduced motion en met WebGL2;
-     anders blijft de afbeelding (de still) staan. De canvas komt over de afbeelding en faded in na het eerste beeld; buiten beeld
+     (standaard bgf-hero: stilstaande 10, stroken volgen de muis, lens rond de cursor). Zonder reduced motion en met WebGL2, anders blijft
+     de afbeelding (de still) staan. Op touch (BORING 2026-11-30) zonder muisvolgen en met minder pixels (accu, warmte). De canvas komt over de afbeelding en faded in na het eerste beeld; buiten beeld
      staat hij stil. el.bgfGradient = de engine, voor data-bgf-hero. */
   function hasWebgl2() { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } }
-  var liveGradient = gradientSrc && finePointer.matches && !reduce.matches &&
+  var liveGradient = gradientSrc && !reduce.matches &&
     document.querySelector('[data-bgf-gradient], [data-bgf-gradient-text]') && hasWebgl2();
   // engine op een canvas in el: muis stuurt de stroken (en de lens), tenzij opts.pointer === false; buiten beeld staat hij stil
   function startGradient(el, canvas, preset, onReady, opts) {
@@ -465,8 +473,17 @@
       var band = el.clientWidth > el.clientHeight * 3;
       if (band) canvas.setAttribute('data-bgf-crop', '');
       // de hero krijgt LINE-UP een scherm lager in het glas zodra er een line-up-sectie op de pagina staat (zie data-bgf-hero)
+      var hero = el.hasAttribute('data-bgf-hero'), mouse = finePointer.matches;
       startGradient(el, canvas, el.getAttribute('data-bgf-gradient') || 'bgf-hero', null,
-        { maxDpr: band ? 1 : el.hasAttribute('data-bgf-hero') ? 2 : 1.5, pointer: !band, below: el.hasAttribute('data-bgf-hero') && document.querySelector('[data-bgf-lineup]') ? 'LINE-UP' : null });
+        { maxDpr: band ? 1 : hero ? (mouse ? 2 : 1.5) : mouse ? 1.5 : 1, pointer: !band && mouse, below: hero && document.querySelector('[data-bgf-lineup]') ? 'LINE-UP' : null });
+    });
+    // achter de line-up: waar de hero niet vastgepind is (telefoon, tablet, touch) staat de glas-still; die wordt ook live (BORING 2026-11-30)
+    // shortcut: gemeten bij het laden; wie met muis over 992px heen schaalt, moet herladen
+    each('[data-bgf-lineup-backdrop]', function (img) {
+      if (getComputedStyle(img).display === 'none') return;
+      var canvas = document.createElement('canvas');
+      img.parentNode.insertBefore(canvas, img.nextSibling);
+      startGradient(img.parentNode, canvas, 'bgf-glass', null, { pointer: false, maxDpr: 1 });
     });
 
     /* data-bgf-gradient-text (Section - Gallery, titelregels): de letters gevuld met het live verloop. De canvas ligt in de regel en
@@ -616,19 +633,23 @@
   /* data-bgf-lock (Section - Video): de sectie klikt zacht vast bovenaan het scherm en blijft staan terwijl de volgende sectie
      eroverheen schuift (zoals de "smooth sticky" van extrema.be). Zacht: de curve van de sticky-skill (easePin) laat de sectie over 40%
      schermhoogte afremmen tot stilstand bovenaan (losse translate, de kaart-transform blijft van data-bgf-card); daarna een pin tot de
-     bovenkant van de volgende sectie bovenaan is. Vanaf 768px, zonder reduced motion; het afremmen alleen met muis.
+     bovenkant van de volgende sectie bovenaan is. Op alle breedtes (telefoons sinds BORING 2026-11-30: de geluidsknop onderaan blijft zo
+     in beeld), zonder reduced motion; het afremmen alleen met muis, op touch een gewone pin.
      Waarde = hoe lang de sectie eerst alleen blijft staan voordat de volgende in beeld komt, in schermhoogtes (standaard 0.5,
      BORING 2026-11-27); de volgende sectie krijgt die ruimte als margin-top (onder de vastgezette sectie, dus onzichtbaar). */
   if (document.querySelector('[data-bgf-lock]') && !reduce.matches) withGsap(function (gsap) {
-    gsap.matchMedia().add('(min-width: 768px)', function () {
+    gsap.matchMedia().add('all', function () {
       var locks = [].slice.call(document.querySelectorAll('[data-bgf-lock]')).filter(function (el) { return el.nextElementSibling; });
       var eased = [];
       locks.forEach(function (el) {
         var next = el.nextElementSibling;
         gsap.set(next, { marginTop: num(el, 'data-bgf-lock', 0.5) * 100 + 'vh' });
         // afremmen naar de bovenkant met de curve van de sticky-skill (landing over 40% schermhoogte, begint op scrollsnelheid)
-        eased.push(easePin(el, function () { return docTop(el); }, function () { return docTop(next) - docTop(el); }, true));
-        window.ScrollTrigger.create({ trigger: el, start: function () { return docTop(el); }, end: function () { return docTop(next); }, pin: true, pinSpacing: false });
+        var e = easePin(el, function () { return docTop(el); }, function () { return docTop(next) - docTop(el); }, true);
+        e.catch(function () {});   // touch: gewone pin
+        eased.push(e);
+        window.ScrollTrigger.create({ trigger: el, start: function () { return docTop(el); }, end: function () { return docTop(next); }, pin: true, pinSpacing: false,
+          anticipatePin: finePointer.matches ? 0 : 1 });   // touch scrolt buiten JS om: de pin iets eerder zetten tegen een sprongetje
         scrollCorners(gsap, el);
       });
       return function () { eased.forEach(function (p) { p.then(function (st) { st.kill(); }, function () {}); }); };
@@ -1691,7 +1712,9 @@
   });
 
   /* data-bgf-video="mp4-url" op een afbeelding (Section - About): de afbeelding wordt een stille, herhalende video met de afbeelding als
-     poster; hij speelt alleen in beeld. Reduced motion: de afbeelding blijft. */
+     poster; hij speelt alleen in beeld. Reduced motion: de afbeelding blijft. iOS met energiebesparing speelt niets vanzelf af; dan
+     blijft de poster staan en speelt hij na de eerste tik op de pagina (BORING 2026-11-30: "nog de 2 afbeeldingen"). */
+  var bgfVideos = [];
   if (!reduce.matches) each('img[data-bgf-video]', function (img) {
     var v = document.createElement('video');
     v.className = img.className;
@@ -1699,10 +1722,15 @@
     v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'metadata';
     v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
     img.replaceWith(v);
+    bgfVideos.push(v);
     new IntersectionObserver(function (entries) {
-      if (entries[0].isIntersecting) v.play().catch(function () {}); else v.pause();
+      v.bgfInView = entries[0].isIntersecting;
+      if (v.bgfInView) v.play().catch(function () {}); else v.pause();
     }).observe(v);
   });
+  if (bgfVideos.length) document.addEventListener('touchend', function () {
+    bgfVideos.forEach(function (v) { if (v.bgfInView && v.paused) v.play().catch(function () {}); });
+  }, { passive: true });
 
   /* data-bgf-hover: hover-animatie met GSAP, alleen op desktop met muis.
      data-bgf-hover op het element waar je overheen gaat; kinderen met data-bgf-hover-x en/of -y (rem, px of %) en/of
