@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.35.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.36.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -358,7 +358,7 @@
   ];
   each('[data-bgf-collage]', function (list) {
     var wide = window.matchMedia('(min-width: 992px)');
-    var section = list.closest('section'), after = section && section.nextElementSibling, LEAD = 0.6;   // afgesteld: de snelle foto's (parallax) staan dan op ~1/4 van boven (1440 x 900 gemeten)
+    var section = list.closest('section'), after = section && section.nextElementSibling, LEAD = 0.45;   // afgesteld (BORING 2026-11-30: iets later): de snelle foto's (parallax) staan dan net onder de bovenrand
     function layout() {
       // het slot van Webflow zet de foto's in een kale <div> (site.css: display contents)
       var root = list.children.length === 1 && !list.children[0].className ? list.children[0] : list;
@@ -381,8 +381,8 @@
       });
       // ruimte voor de parallax: een trage foto zakt tot `spread` px onder zijn plek (data-bgf-parallax), anders knipt de sectie hem af
       // + ruimte voor de titel (sticky, schermhoog). BORING 2026-11-30: de titel blijft staan en de volgende sectie (video) schuift eroverheen:
-      // die begint een scherm eerder (margin-top -100vh) en komt onderin binnen als de laatste foto's nog op ongeveer een kwart van boven staan
-      // (bijna boven uit beeld); hij dekt het scherm voordat de titel vertrekt. Zonder volgende sectie: 1.25 titelhoogte zoals eerst.
+      // die begint een scherm eerder (margin-top -100vh) en komt onderin binnen als de laatste foto's bijna boven uit beeld zijn
+      // hij dekt het scherm voordat de titel vertrekt. Zonder volgende sectie: 1.25 titelhoogte zoals eerst.
       var title = list.parentNode.querySelector('.gallery_title'), overlap = wide.matches && items.length && after;
       list.style.height = wide.matches && items.length ? ((bottom + 80) * k + lift + spread + (title ? title.offsetHeight * (overlap ? 2 - LEAD : 1.25) : 0)) + 'px' : '';
       // shortcut: de pin-spacer van data-bgf-lock neemt deze marge over bij het aanmaken; wie over 992px heen schaalt, moet herladen
@@ -747,13 +747,13 @@
     function pause() { wantPlay = false; video.pause(); }
 
     function sync() {
-      var text = autoplay ? (video.muted ? 'Geluid aan' : 'Geluid uit') : (video.paused ? 'Afspelen' : 'Pauzeren');
+      var text = autoplay ? (video.muted ? 'Zet geluid aan' : 'Zet geluid uit') : (video.paused ? 'Afspelen' : 'Pauzeren');
       set('data-player-muted', video.muted);
       if (toggle) {
         toggle.setAttribute('aria-label', text);
         toggle.setAttribute('data-bgf-cursor-label', text);
         if (autoplay) toggle.setAttribute('aria-pressed', String(!video.muted));
-        if (autoplay) toggle.setAttribute('data-bgf-cursor-icon', video.muted ? 'sound' : 'mute');   // teken bij de tekst: 'Geluid aan' = equalizer, 'Geluid uit' = kruis
+        if (autoplay) toggle.setAttribute('data-bgf-cursor-icon', video.muted ? 'mute' : 'sound');   // teken = de stand nu (stil: kruis, geluid: equalizer), tekst = wat een klik doet (BORING 2026-11-30)
         else toggle.removeAttribute('aria-pressed');   // zonder autoplay is het een afspeelknop
       }
       if (hint) hint.textContent = text;
@@ -1377,11 +1377,11 @@
   /* data-bgf-cursor (op Global - Nav): jubileumcursor, twee gekruiste creme ovalen met mix-blend-mode difference, zodat het
      overlappende deel de pagina laat zien. Alleen met muis (hover + fijne pointer) en zonder reduced motion. Standen (Figma 642:2106):
      standaard 26 px, hover 20 px (links, knoppen, [data-bgf-cursor-hover]; krimpt, BORING 2026-11-27), ingedrukt 23 px, slepen 80 x 40 ([data-bgf-cursor-drag]).
-     [data-bgf-cursor-label="tekst"]: hover-stand met de tekst naast de ovalen (Section - Video: "Geluid aan" / "Geluid uit"; de
+     [data-bgf-cursor-label="tekst"]: hover-stand met de tekst naast de ovalen (Section - Video: "Zet geluid aan" / "Zet geluid uit"; de
      module van het element mag de tekst wisselen, de cursor leest hem bij elke beweging en klik opnieuw).
      [data-bgf-cursor-icon]: de ovalen vormen een teken, ook bij elke beweging en klik opnieuw gelezen (Section - Video):
-     "mute" = dunne ovalen 45 graden gedraaid tot een kruis (bij "Geluid uit"), "sound" = twee staande ovalen naast elkaar die op en neer
-     gaan als een equalizer (bij "Geluid aan").
+     "mute" = dunne ovalen 45 graden gedraaid tot een kruis (geluid staat uit), "sound" = twee staande ovalen naast elkaar die op en neer
+     gaan als een equalizer (geluid speelt).
      De css staat in site.css (.bgf-cursor, .bgf-cursor-label). */
   var fine = window.matchMedia('(hover: hover) and (pointer: fine)');
   if (document.querySelector('[data-bgf-cursor]') && fine.matches && !reduce.matches) withGsap(function (gsap) {
