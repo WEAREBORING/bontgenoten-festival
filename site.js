@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.33.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.34.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -748,7 +748,7 @@
         toggle.setAttribute('aria-label', text);
         toggle.setAttribute('data-bgf-cursor-label', text);
         if (autoplay) toggle.setAttribute('aria-pressed', String(!video.muted));
-        if (autoplay) toggle.setAttribute('data-bgf-cursor-icon', video.muted ? 'mute' : 'sound');   // cursor: kruis of equalizer
+        if (autoplay) toggle.setAttribute('data-bgf-cursor-icon', video.muted ? 'sound' : 'mute');   // teken bij de tekst: 'Geluid aan' = equalizer, 'Geluid uit' = kruis
         else toggle.removeAttribute('aria-pressed');   // zonder autoplay is het een afspeelknop
       }
       if (hint) hint.textContent = text;
@@ -1375,8 +1375,8 @@
      [data-bgf-cursor-label="tekst"]: hover-stand met de tekst naast de ovalen (Section - Video: "Geluid aan" / "Geluid uit"; de
      module van het element mag de tekst wisselen, de cursor leest hem bij elke beweging en klik opnieuw).
      [data-bgf-cursor-icon]: de ovalen vormen een teken, ook bij elke beweging en klik opnieuw gelezen (Section - Video):
-     "mute" = dunne ovalen 45 graden gedraaid tot een kruis (geluid uit), "sound" = twee staande ovalen naast elkaar die op en neer
-     gaan als een equalizer (geluid aan).
+     "mute" = dunne ovalen 45 graden gedraaid tot een kruis (bij "Geluid uit"), "sound" = twee staande ovalen naast elkaar die op en neer
+     gaan als een equalizer (bij "Geluid aan").
      De css staat in site.css (.bgf-cursor, .bgf-cursor-label). */
   var fine = window.matchMedia('(hover: hover) and (pointer: fine)');
   if (document.querySelector('[data-bgf-cursor]') && fine.matches && !reduce.matches) withGsap(function (gsap) {
