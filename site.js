@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.37.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.38.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -105,13 +105,13 @@
   }
 
   /* Tekst wisselen zoals de link-hover (BORING 2026-11-27: teller en genre van de line-up): de oude tekens schuiven in hun masker opzij weg, de
-     nieuwe schuiven erin (dir 1 = naar links, nieuw komt van rechts). Zonder muis, met reduced motion of de eerste keer: direct.
+     nieuwe schuiven erin (dir 1 = naar links, nieuw komt van rechts). Ook op touch (BORING 2026-11-30); met reduced motion of de eerste keer: direct.
      edges: ook van of naar leeg animeren (alleen erin of alleen eruit), zoals de cursortekst bij binnenkomen en weggaan. */
   function swapText(el, html, dir, edges) {
     if (!el) return;
     var gsap = window.gsap;
     if (el.bgfSwap) el.bgfSwap.progress(1);
-    if (!gsap || !window.SplitText || !finePointer.matches || reduce.matches || (!edges && (!el.textContent.trim() || !html)) || (!el.textContent.trim() && !html)) { el.innerHTML = html; return; }
+    if (!gsap || !window.SplitText || reduce.matches || (!edges && (!el.textContent.trim() || !html)) || (!el.textContent.trim() && !html)) { el.innerHTML = html; return; }
     var out = document.createElement('div'), inn = document.createElement('div'), cs = getComputedStyle(el);
     while (el.firstChild) out.appendChild(el.firstChild);
     inn.innerHTML = html;
@@ -898,12 +898,13 @@
         }
       }
       // de getekende stand loopt zacht achter de echte aan (gedempt, zoals smooothy); de naam komt zodra de doelkaart bijna in het midden staat
-      var pressed = false, lastSlotPos = null;
+      var pressed = false, lastSlotPos = null, dragFrom = null;
       gsap.ticker.add(function (time, deltaMs) {
         var c = cur(), dt = Math.min(deltaMs, 50) / 1000;
         pos = reduce.matches ? c : pos + (c - pos) * (1 - Math.exp(-dt * 14));
         if (Math.abs(c - pos) < 1e-4) pos = c;
         render();
+        if (!settled && dragFrom !== null && Math.abs(c - dragFrom) > 0.25) { dragFrom = null; nameOut(); }
         if (!settled && !pressed && Math.abs(pos - target) < 0.35) nameIn(target);
       });
 
@@ -930,7 +931,7 @@
           .fromTo(infoTag, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.05 }, 0.15);
       }
       function settle() {
-        settled = true; tween = null; target = Math.round(cur());
+        settled = true; tween = null; dragFrom = null; target = Math.round(cur());
         var n = cards.length, slot = ((target % n) + n) % n, hadFocus = false;
         cards.forEach(function (c, i) {
           var face = c.querySelector('.lineup_card') || c;
@@ -960,7 +961,9 @@
         snap: { x: function (v) { return Math.round(v / stepPx()) * stepPx(); } },
         onPress: function () { pressed = true; if (tween) tween.kill(); tween = null; },
         onRelease: function () { pressed = false; },
-        onDragStart: function () { settled = false; nameOut(); },
+        // de naam gaat pas weg als de rij een kwart kaart verschoven is (ticker): op touch begon een verticale scroll met een
+        // klein zijwaarts stukje een sleep, dan kwam dezelfde naam opnieuw binnen (BORING 2026-11-30)
+        onDragStart: function () { settled = false; dragFrom = cur(); },
         onThrowUpdate: function () { if (this.tween) target = Math.round(-this.endX / stepPx()); },
         onDragEnd: function () { if (reduce.matches) { setPos(Math.round(cur())); settle(); } },
         onThrowComplete: settle,
@@ -1487,11 +1490,24 @@
       else if (caret) caret.style.transform = open ? 'rotate(180deg)' : '';
     }
     function closeDrops(except) { drops.forEach(function (dd) { if (dd !== except && isOpen(dd)) setDrop(dd, false); }); }
+    // Openen (BORING 2026-11-30): het menu rolt van boven open (clip-path) en de links en socials komen om de beurt omhoog;
+    // sluiten rolt hem terug naar boven. Reduced motion of zonder GSAP: direct.
     function setMenu(open) {
       if (!navToggle || !menu) return;
+      if (open === (navToggle.getAttribute('aria-expanded') === 'true')) return;
       navToggle.setAttribute('aria-expanded', open);
-      menu.style.display = open ? 'flex' : '';
       document.documentElement.classList.toggle('bgf-nav-open', open);
+      var g = window.gsap, items = menu.querySelectorAll('.nav_menu-link, .button_wrapper, .nav_menu-socials > *');
+      if (g) g.killTweensOf([menu, items]);
+      if (!g || reduce.matches) { menu.style.display = open ? 'flex' : ''; menu.style.clipPath = ''; return; }
+      if (open) {
+        menu.style.display = 'flex';
+        g.fromTo(menu, { clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.7, ease: 'expo.out' });
+        g.fromTo(items, { yPercent: 60, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.7, ease: 'expo.out', stagger: 0.05, delay: 0.12 });
+      } else {
+        g.to(menu, { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.45, ease: 'power3.in',
+          onComplete: function () { menu.style.display = ''; g.set([menu, items], { clearProps: 'clipPath,opacity,transform' }); } });
+      }
     }
     // Een link in het mobiele menu sluit het menu (ankers op dezelfde pagina laden niet opnieuw)
     if (menu) menu.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
