@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.34.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.35.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -358,6 +358,7 @@
   ];
   each('[data-bgf-collage]', function (list) {
     var wide = window.matchMedia('(min-width: 992px)');
+    var section = list.closest('section'), after = section && section.nextElementSibling, LEAD = 0.6;   // afgesteld: de snelle foto's (parallax) staan dan op ~1/4 van boven (1440 x 900 gemeten)
     function layout() {
       // het slot van Webflow zet de foto's in een kale <div> (site.css: display contents)
       var root = list.children.length === 1 && !list.children[0].className ? list.children[0] : list;
@@ -379,9 +380,13 @@
         spread = Math.max(spread, Math.abs(p.s - 1) * distance);
       });
       // ruimte voor de parallax: een trage foto zakt tot `spread` px onder zijn plek (data-bgf-parallax), anders knipt de sectie hem af
-      // + 1.25 titelhoogte (BORING 2026-11-27): de foto's zijn uit beeld voordat de titel (sticky, schermhoog) vertrekt, ook zijn zachte vertrek
-      var title = list.parentNode.querySelector('.gallery_title');
-      list.style.height = wide.matches && items.length ? ((bottom + 80) * k + lift + spread + (title ? title.offsetHeight * 1.25 : 0)) + 'px' : '';
+      // + ruimte voor de titel (sticky, schermhoog). BORING 2026-11-30: de titel blijft staan en de volgende sectie (video) schuift eroverheen:
+      // die begint een scherm eerder (margin-top -100vh) en komt onderin binnen als de laatste foto's nog op ongeveer een kwart van boven staan
+      // (bijna boven uit beeld); hij dekt het scherm voordat de titel vertrekt. Zonder volgende sectie: 1.25 titelhoogte zoals eerst.
+      var title = list.parentNode.querySelector('.gallery_title'), overlap = wide.matches && items.length && after;
+      list.style.height = wide.matches && items.length ? ((bottom + 80) * k + lift + spread + (title ? title.offsetHeight * (overlap ? 2 - LEAD : 1.25) : 0)) + 'px' : '';
+      // shortcut: de pin-spacer van data-bgf-lock neemt deze marge over bij het aanmaken; wie over 992px heen schaalt, moet herladen
+      if (after) after.style.marginTop = overlap ? '-100vh' : '';
     }
     layout();
     window.addEventListener('resize', layout);
@@ -1183,7 +1188,7 @@
       var curve = band.bgfCurve || null;   // gebogen band (data-bgf-curve): de tekst loopt over de lijn in plaats van de rij te schuiven
       var measure = function () { var c = band.querySelector('canvas.bgf-gradient'); itemW = curve ? curve.groupLen : items[0].offsetWidth; canvasW = c ? c.clientWidth : 0; };
       measure(); window.addEventListener('resize', measure);
-      new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; }).observe(track);
+      new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; }).observe(band);   // de band zelf: bij de gebogen band is de rij een verborgen 1px-element (.bgf-sr)
       gsap.ticker.add(function (time, deltaMs) {
         var dt = Math.min(deltaMs, 100) / 1000;
         var y = window.scrollY, dy = y - lastY;
@@ -1656,6 +1661,7 @@
         var box = logos[0].parentNode, cs = getComputedStyle(box), c = Infinity;
         var W = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = box.clientHeight - (parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)) / 2;   // de helft van de verticale padding mag gebruikt worden
         m.forEach(function (x) { if (x) { var k = Math.sqrt(x.a) * x.f; c = Math.min(c, W / k, H * x.a / k); } });
+        c *= 0.8;   // alle logo's even veel kleiner, dus dezelfde balans (BORING 2026-11-30)
         m.forEach(function (x, i) {
           if (!x) return;
           var w = c * Math.sqrt(x.a) * x.f;
