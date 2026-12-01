@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.51.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.52.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -1132,12 +1132,13 @@
 
       // ---- coverflow (BORING koos hem 2026-11-27 uit de varianten): de middelste kaart recht, de buren gedraaid (62°) en naar achter,
       // verdere kaarten dicht ertegenaan geschoven (klant 2026-12-01: iets meer lucht, 430/150 -> 470/205, verder dezelfde vorm).
-      // d = gebroken plek (0 = midden, -1 links, 1 rechts), in baan-px van 1440 x 680 ----
+      // BORING 2026-12-01: de kaarten naast het midden kleiner (sc: 80% voor de buren, verder tot ~70%), zelfde plekken: meer lucht en
+      // meer nadruk op de middelste. d = gebroken plek (0 = midden, -1 links, 1 rechts), in baan-px van 1440 x 680 ----
       var P = 2400;   // CSS-perspectief (ook in site.css)
       var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
       function at(d) {
         var a = Math.abs(d), s = d < 0 ? -1 : 1, near = clamp(a, 0, 1), far = Math.max(0, a - 1);
-        return { tx: s * (near * 470 + far * 205), tz: -near * 260 - far * 40, ry: -s * near * 62,
+        return { tx: s * (near * 470 + far * 205), tz: -near * 260 - far * 40, ry: -s * near * 62, sc: 1 - near * 0.2 - Math.min(far, 2) * 0.05,
           opacity: clamp(4.3 - a, 0, 1), dim: clamp(near * 0.25 + far * 0.12, 0, 0.7) };
       }
       var s1 = at(1), stepTrack = s1.tx * P / (P - s1.tz);   // baan-px van het midden tot plek 1 (sleepafstand per kaart)
@@ -1187,7 +1188,7 @@
           var d = wrap(i - pos, n), a = Math.abs(d), S = at(d), op = S.opacity, st = c.style;
           st.visibility = op <= 0 ? 'hidden' : '';
           if (op <= 0) return;
-          st.transform = 'translate3d(' + S.tx + 'px, 0, ' + S.tz + 'px) rotateY(' + S.ry + 'deg)';
+          st.transform = 'translate3d(' + S.tx + 'px, 0, ' + S.tz + 'px) rotateY(' + S.ry + 'deg) scale(' + S.sc + ')';
           st.opacity = op;
           st.zIndex = 100 - Math.round(a * 10);
           st.setProperty('--bgf-dim', S.dim.toFixed(3));
