@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.41.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.42.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -531,15 +531,15 @@
     });
   }).catch(function (e) { console.error('site.js:', e); });
 
-  /* TIJDELIJK, test (BORING 2026-12-01): ?trail = cursorspoor van ODB's engine (live masker), BORING's keuze uit tests/odb-tens
-     ("BORING pick", beslissingen 2026-11-23), zonder glasstroken en sneller vol zichtbaar (BORING 2026-12-01, tweede ronde).
+  /* data-bgf-trail (op main-wrapper van de pagina, BORING 2026-12-01): cursorspoor van ODB's engine (live masker), BORING's keuze uit
+     tests/odb-tens ("BORING pick", beslissingen 2026-11-23), zonder glasstroken en snel vol zichtbaar.
      Het spoor ligt áchter de inhoud op de creme achtergrond: de canvas hangt in een laag (z-index -1, overflow hidden) in het creme
      blok onder de cursor (de sectie of het component met de creme achtergrond, minstens half zo breed als het scherm), dus tekst en
      foto's liggen erover en de rand van het blok knipt het af. Gaat de cursor naar een ander creme blok, dan verhuist de laag mee;
      boven een donker vlak komt er geen spoor bij en verdwijnt het drie keer zo snel. Met muis, WebGL2, zonder reduced motion.
-     Bijstellen via de URL: ?trail&trailRadius=80&trailLife=1.2 (radius, soft, life, shrink, carry, follow, speedFull, minSpeed, base)
-     en engine-sleutels als ?trail&trail.blurMin=0.02. In de console: document.querySelector('.bgf-trail').bgfTrail.state() */
-  if (/[?&]trail\b/.test(location.search) && gradientSrc && finePointer.matches && !reduce.matches && hasWebgl2()) load(gradientSrc).then(function () {
+     Afstellen zonder release via de URL: ?trailRadius=80&trailLife=1.2 (radius, soft, life, shrink, carry, follow, speedFull, minSpeed,
+     base) en engine-sleutels als ?trail.blurMin=0.02. In de console: document.querySelector('.bgf-trail').bgfTrail.state() */
+  if (document.querySelector('[data-bgf-trail]') && gradientSrc && finePointer.matches && !reduce.matches && hasWebgl2()) load(gradientSrc).then(function () {
     var q = new URLSearchParams(location.search);
     // base: maat van een nieuw stukje spoor bij langzaam bewegen (deel van radius); speedFull: snelheid (px/s) waarbij het vol is
     var M = { radius: 55, soft: 0.35, life: 0.8, shrink: 1, carry: 0.32, follow: 0.07, speedFull: 420, minSpeed: 15, base: 0.8, res: 0.3 };
@@ -668,24 +668,16 @@
       if (!finePointer.matches) return;
       gsap.matchMedia().add('(min-width: 992px)', function () {
         var last = -1;
-        // TIJDELIJK (klant 2026-12-01: LINE-UP in het glas staat nu achter de kaarten; BORING kiest): ?lineupword=
-        //   space: 60vh lucht tussen hero en line-up, het woord landt zoals nu en staat los in beeld voordat de kop en kaarten eroverheen komen
-        //   early: het woord landt na 60% van de eerste schermhoogte, 35vh lucht
-        //   title: als early, en de kop "LINE-UP" alleen voor schermlezers: het woord in het glas is de titel
-        //   mid (BORING 2026-12-01: tussen space en early): het woord landt na 80% van de eerste schermhoogte, 48vh lucht
-        var word = lineupSection && (location.search.match(/[?&]lineupword=(space|early|title|mid)\b/) || [])[1];
-        var land = { early: 0.6, title: 0.6, mid: 0.8 }[word] || 1, lineupTitle = lineupSection && lineupSection.querySelector('.lineup_title');
-        if (word) {
-          lineupSection.style.paddingTop = { space: '60vh', mid: '48vh' }[word] || '35vh';
-          if (word === 'title' && lineupTitle) lineupTitle.classList.add('bgf-sr');
-        }
+        // klant/BORING 2026-12-01: LINE-UP in het glas stond achter de kaarten; 60vh lucht boven de line-up (alleen in deze stand, waar het
+        // woord in het glas staat), zodat het woord los in beeld staat voordat de kop en de kaarten eroverheen schuiven
+        if (lineupSection) lineupSection.style.paddingTop = '60vh';
         // p = 0..1 over de eerste schermhoogte scrollen
         var update = function (p) {
           var g = hero.bgfGradient;
           p = Math.round(p * 100) / 100;
           if (!g || p === last) return;
           last = p;
-          if (lineupSection) g.setScroll(Math.min(1, p / land));
+          if (lineupSection) g.setScroll(p);
           else g.setState({ blurMin: lerp(0.006, 0.09, p), blurMax: lerp(0.075, 0.12, p) });
         };
         // eerst de tekst-trigger, dan de pin: een trigger op hetzelfde element ná een pin begint pas na die pin
@@ -706,7 +698,7 @@
           onUpdate: function (self) { update(Math.min(1, self.progress * pinLength() / hero.offsetHeight)); } });
         return function () {
           update(0); hero.style.removeProperty('--bgf-hero-out');
-          if (word) { lineupSection.style.paddingTop = ''; if (lineupTitle) lineupTitle.classList.remove('bgf-sr'); }
+          if (lineupSection) lineupSection.style.paddingTop = '';
         };
       });
     });

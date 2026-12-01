@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.css v1.41.0: alleen wat Webflow niet zelf kan. Bron: site.css in WEAREBORING/bontgenoten-festival. */
+/* Bontgenoten Festival site.css v1.42.0: alleen wat Webflow niet zelf kan. Bron: site.css in WEAREBORING/bontgenoten-festival. */
 
 /* Vloeiende root-fontgrootte: 1rem = 16px op het ontwerpformaat (1440 x 900) en daaronder. Groter alleen als het scherm
    zowel breder als hoger is, tot 18px; zo past een sectie ook op een breed maar laag scherm.
@@ -114,7 +114,7 @@ html.bgf-nav-open [data-bgf-nav] .nav_bar { color: var(--_theme---text--on-dark)
 /* de titel is sticky; overflow: hidden op .main-wrapper (Webflow) maakt daar een scrollcontainer van, clip knipt hetzelfde zonder dat */
 .main-wrapper:has([data-bgf-collage]) { overflow: clip; }
 
-/* TIJDELIJK ?trail (site.js): cursorspoor in het creme blok onder de cursor, achter de inhoud en geknipt op de rand van het blok;
+/* data-bgf-trail (site.js): cursorspoor in het creme blok onder de cursor, achter de inhoud en geknipt op de rand van het blok;
    de canvas is schermgroot en wordt per frame tegen de scroll van het blok in gezet */
 .bgf-trail-layer { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .bgf-trail { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; display: block; }
