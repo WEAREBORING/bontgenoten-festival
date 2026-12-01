@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.47.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.48.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -665,7 +665,7 @@
   if (cremeMode) ready(function () {
     var q = new URLSearchParams(location.search);
     var opt = function (k, d) { var v = parseFloat(q.get(k)); return isNaN(v) ? d : v; };
-    var STRENGTH = opt('cremeStrength', 1), SPEED = opt('cremeSpeed', 1), SCALE = opt('cremeScale', 1), RES = opt('cremeRes', 0.35);
+    var STRENGTH = opt('cremeStrength', 1), SPEED = opt('cremeSpeed', 0.5), SCALE = opt('cremeScale', 1), RES = opt('cremeRes', 0.35);
     // stuk van de reeks honey (0) - sunset (.25) - cayenne (.5) - flamingo (.75) - lagoon (1) waar de zwiep doorheen wisselt
     var P = { flow: [0, 1], glass: [0, 1], warm: [0, 0.75], cool: [0.72, 1] }[cremeMode];
     var gl, prog, glCanvas = document.createElement('canvas');
@@ -674,7 +674,7 @@
     var VS = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
     var FS = [
       'precision mediump float;',
-      'uniform vec2 uRes; uniform float uT, uScale, uStr, uLo, uHi, uStrips;',
+      'uniform vec2 uRes; uniform float uT, uScale, uStr, uLo, uHi, uStrips, uLayout; uniform vec4 uBox;',
       'vec2 h2(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return -1.0 + 2.0 * fract(sin(p) * 43758.5453); }',
       'float n(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);',
       '  return mix(mix(dot(h2(i), f), dot(h2(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0)), u.x),',
@@ -683,24 +683,39 @@
       'vec3 pal(float x){ vec3 c0 = vec3(0.992,0.682,0.016), c1 = vec3(0.961,0.459,0.075), c2 = vec3(1.0,0.165,0.0), c3 = vec3(0.925,0.486,0.933), c4 = vec3(0.02,0.502,0.804);',
       '  float s = clamp(x, 0.0, 1.0) * 4.0; return s < 1.0 ? mix(c0, c1, s) : s < 2.0 ? mix(c1, c2, s - 1.0) : s < 3.0 ? mix(c2, c3, s - 2.0) : mix(c3, c4, s - 3.0); }',
       'float tri(float x){ return abs(fract(x) * 2.0 - 1.0); }',   // heen en terug door de reeks, zonder sprong
+      // één zwiep: d = afstand tot de middellijn, wd = halve dikte, along = plek langs de zwiep (kleur), off = kleurverschuiving
+      'vec4 rib(float d, float wd, float along, float t, float off){',
+      '  float a = exp(-pow(d / wd, 2.0)), l = exp(-pow((d - wd * 1.05) / (wd * 0.14), 2.0)), hl = exp(-pow((d + wd * 0.3) / (wd * 0.18), 2.0));',
+      '  float ph = t * 0.07 + along * 0.15 + off;',   // kleur wisselt met de tijd en loopt een beetje mee langs de zwiep
+      '  vec3 ca = pal(mix(uLo, uHi, tri(ph))), cl = pal(mix(uLo, uHi, tri(ph + 0.5)));',
+      '  vec4 o; float k;',
+      '  k = clamp(a * 0.95 * uStr, 0.0, 1.0); o = vec4(ca * k, k);',
+      '  k = clamp(l * 0.5 * uStr, 0.0, 1.0); o = vec4(cl * k, k) + o * (1.0 - k);',
+      '  k = clamp(hl * a * 0.25, 0.0, 1.0); o = vec4(vec3(1.0, 0.97, 0.92) * k, k) + o * (1.0 - k);',
+      '  return o; }',
       'void main(){',
       '  vec2 uv = gl_FragCoord.xy / uRes.y;',
       '  if (uStrips > 0.0){',   // glasstroken: elke strook kijkt een stukje verschoven naar de zwiep, zoals cilinderglas
       '    float k = uv.x * uRes.y / uRes.x * uStrips, c = fract(k) - 0.5, id = floor(k);',
       '    uv.x += c * 0.22 + sin(id * 12.9898) * 0.05; uv.y += c * c * 0.08;',
       '  }',
-      '  float t = uT;',
-      '  vec2 c = mat2(0.95, -0.31, 0.31, 0.95) * (uv - vec2(uRes.x / uRes.y * 0.5, 0.5)) / uScale;',   // licht schuin, midden van het scherm
-      '  float x = c.x + t * 0.04;',   // de zwiep schuift langzaam opzij
-      '  float yc = 0.17 * sin(x * 2.1 + t * 0.22) + 0.07 * sin(x * 4.3 - t * 0.31) + 0.25 * n(vec2(x * 0.7, t * 0.05));',
-      '  float d = c.y - yc, wd = 0.085 + 0.04 * sin(x * 1.6 - t * 0.18);',   // dikker en dunner langs de baan
-      '  float a = exp(-pow(d / wd, 2.0)), l = exp(-pow((d - wd * 1.05) / (wd * 0.14), 2.0)), hl = exp(-pow((d + wd * 0.3) / (wd * 0.18), 2.0));',
-      '  float ph = t * 0.07 + x * 0.15;',   // kleur wisselt met de tijd en loopt een beetje mee langs de zwiep
-      '  vec3 ca = pal(mix(uLo, uHi, tri(ph))), cl = pal(mix(uLo, uHi, tri(ph + 0.5)));',
-      '  vec4 o = vec4(0.0); float k;',
-      '  k = clamp(a * 0.95 * uStr, 0.0, 1.0); o = vec4(ca * k, k);',
-      '  k = clamp(l * 0.5 * uStr, 0.0, 1.0); o = vec4(cl * k, k) + o * (1.0 - k);',
-      '  k = clamp(hl * a * 0.25, 0.0, 1.0); o = vec4(vec3(1.0, 0.97, 0.92) * k, k) + o * (1.0 - k);',
+      '  float t = uT, asp = uRes.x / uRes.y; vec4 o;',
+      '  if (uLayout < 0.5){',   // één zwiep door het midden; boven- en onderrand van de canvas zacht, zodat hij nooit hard stopt op creme
+      '    vec2 c = mat2(0.95, -0.31, 0.31, 0.95) * (uv - vec2(asp * 0.5, 0.5)) / uScale;',
+      '    float x = c.x + t * 0.04;',
+      '    float yc = 0.17 * sin(x * 2.1 + t * 0.22) + 0.07 * sin(x * 4.3 - t * 0.31) + 0.25 * n(vec2(x * 0.7, t * 0.05));',
+      '    o = rib(c.y - yc, 0.085 + 0.04 * sin(x * 1.6 - t * 0.18), x, t, 0.0);',
+      '    float v = gl_FragCoord.y / uRes.y; o *= smoothstep(0.0, 0.15, v) * smoothstep(1.0, 0.85, v);',
+      '  } else {',   // twee zwiepen in de hoeken (linksonder, rechtsboven) die om het tekstvlak uBox heen lopen (in schermhoogtes, y omhoog)
+      '    vec2 q = vec2(1.0, 1.15), pa = uv, pb = vec2(asp, 1.0) - uv;',
+      '    float ra = length(uBox.xy * q) - 0.11, rb = length((vec2(asp, 1.0) - uBox.zw) * q) - 0.11;',
+      '    float aa = atan(pa.y, pa.x), ab = atan(pb.y, pb.x);',
+      '    float da = length(pa * q) - ra + 0.022 * sin(aa * 5.0 + t * 0.2) + 0.03 * n(vec2(aa * 1.5, t * 0.05));',
+      '    float db = length(pb * q) - rb + 0.022 * sin(ab * 5.0 - t * 0.17) + 0.03 * n(vec2(ab * 1.5 + 7.0, t * 0.05));',
+      '    vec4 oa = rib(da, 0.05 + 0.015 * sin(aa * 2.0 + t * 0.1), aa * 1.2, t, 0.0), ob = rib(db, 0.05 + 0.015 * sin(ab * 2.0 - t * 0.1), ab * 1.2, t, 0.5);',
+      '    o = ob + oa * (1.0 - ob.a);',
+      '  }',
+      '  float k;',
       '  if (uStrips > 0.0){ float e = abs(fract(gl_FragCoord.x / uRes.x * uStrips) - 0.5); k = smoothstep(0.42, 0.5, e) * 0.06 * o.a; o = vec4(vec3(1.0) * k, k) + o * (1.0 - k); }',   // zachte strookranden, alleen in de kleur
       '  gl_FragColor = o;',   // voorvermenigvuldigd op transparant: rond de zwiep blijft de eigen creme van het blok zichtbaar
       '}'
@@ -719,11 +734,11 @@
     gl.uniform1f(U('uLo'), P[0]); gl.uniform1f(U('uHi'), P[1]);
     gl.uniform1f(U('uScale'), SCALE); gl.uniform1f(U('uStr'), STRENGTH);
     gl.uniform1f(U('uStrips'), cremeMode === 'glass' ? opt('cremeStrips', 9) : 0);
-    var uRes = U('uRes'), uT = U('uT');
-    // alleen de sticky creme secties (BORING 2026-12-01). P: hoe vast de zwiep op het scherm staat (1 = vast, 0 = scrolt mee met de
-    // sectie): de galerij houdt hem vast zoals zijn sticky titel, maar niet achter de titel (die is zelf het verloop); de quote staat
-    // vast zolang hij gepind is en scrolt daarna mee weg, trager dan de tekst (parallax)
-    var CONF = [{ sel: '.gallery_section', P: 1, avoid: '.gallery_title' }, { sel: '.quote_section', P: 0.3 }];
+    var uRes = U('uRes'), uT = U('uT'), uLayout = U('uLayout'), uBox = U('uBox');
+    // alleen de sticky creme secties (BORING 2026-12-01). P: hoe vast de zwiep op het scherm staat (1 = vast). Galerij: vast zoals zijn
+    // sticky titel, met twee zwiepen in de hoeken die om de titel heen lopen (die is zelf het verloop). Quote: vast tijdens binnenkomen
+    // en pinnen, bij het wegscrollen 1.5× zo snel als de tekst omhoog, zodat hij weg is voor de volgende (creme) sectie
+    var CONF = [{ sel: '.gallery_section', P: 1, around: '.gallery_title' }, { sel: '.quote_section', P: 1, leave: 1.5 }];
     var layers = [];
     CONF.forEach(function (c) {
       var host = document.querySelector(c.sel);
@@ -735,7 +750,7 @@
       cv.className = 'bgf-creme-canvas';
       layer.appendChild(cv);
       host.insertBefore(layer, host.firstChild);
-      layer.cv = cv; layer.ctx = cv.getContext('2d'); layer.P = c.P; layer.avoid = c.avoid && host.querySelector(c.avoid);
+      layer.cv = cv; layer.ctx = cv.getContext('2d'); layer.P = c.P; layer.leave = c.leave; layer.around = c.around && host.querySelector(c.around);
       layers.push(layer);
     });
     // het vlak van de tekst zelf (niet de schermbrede regels): de tekstknopen in het element
@@ -768,26 +783,22 @@
       if (!visible.size) return;
       // stromen: max ~30 beelden per seconde (de zwiep beweegt traag); scrollen duwt hem een beetje mee
       var fresh = false;
-      if (dirty || (!still && now - lastDraw >= 33)) {
-        lastDraw = now; dirty = false; fresh = true;
-        gl.uniform1f(uT, still ? 12 : ((now - t0) / 1000 * SPEED + window.scrollY * 0.0006));
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-      }
+      if (dirty || (!still && now - lastDraw >= 33)) { lastDraw = now; dirty = false; fresh = true; }
+      var T = still ? 12 : ((now - t0) / 1000 * SPEED + window.scrollY * 0.0003), vh = window.innerHeight;
       visible.forEach(function (l) {
-        var r = l.getBoundingClientRect(), tx = Math.round(-r.left), ty = Math.round(-r.top * l.P);   // hele pixels
-        l.cv.style.transform = 'translate(' + tx + 'px, ' + ty + 'px)';
-        if (!fresh && !l.avoid) return;
+        // de kaart kan nog geschaald binnenkomen: de verschuiving in de eigen maat van de laag rekenen, anders blijft er een strook leeg
+        var r = l.getBoundingClientRect(), sc = r.width / (l.offsetWidth || r.width) || 1;
+        // P: vast op het scherm; leave: bij het wegscrollen sneller dan de tekst omhoog (parallax, weg voor de volgende sectie)
+        var dy = r.top < 0 && l.leave ? -r.top * (1 - l.leave) : -r.top * l.P;
+        l.cv.style.transform = 'translate(' + Math.round(-r.left / sc) + 'px, ' + Math.round(dy / sc) + 'px)';   // hele pixels
+        if (!fresh) return;
+        gl.uniform1f(uT, T);
+        var b = l.around && inkRect(l.around);
+        gl.uniform1f(uLayout, b ? 1 : 0);
+        if (b) gl.uniform4f(uBox, b.left / vh, (vh - b.top - b.height) / vh, (b.left + b.width) / vh, (vh - b.top) / vh);   // schermhoogtes, y omhoog
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
         l.ctx.clearRect(0, 0, W, H);
         l.ctx.drawImage(glCanvas, 0, 0);
-        var b = l.avoid && inkRect(l.avoid);
-        if (!b) return;
-        // zacht gat rond de tekst: alleen de schaduw van een rechthoek buiten beeld (schaduw = zachte rand, ook in Safari)
-        var k = W / window.innerWidth, ox = r.left + tx, oy = r.top + ty, pad = 30, c = l.ctx;
-        c.save();
-        c.globalCompositeOperation = 'destination-out';
-        c.shadowColor = '#000'; c.shadowBlur = 60 * k; c.shadowOffsetX = 10000;
-        c.fillRect((b.left - pad - ox) * k - 10000, (b.top - pad - oy) * k, (b.width + 2 * pad) * k, (b.height + 2 * pad) * k);
-        c.restore();
       });
     })(t0);
   });
