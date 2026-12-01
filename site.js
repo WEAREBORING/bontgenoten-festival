@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.45.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.46.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -650,71 +650,60 @@
     cv.bgfTrail = { M: M, E: E, state: function () { return { pts: pts.length, on: on, head: head, host: host && host.className, playing: g && g.playing }; } };
   }).catch(function (e) { console.error('site.js:', e); });
 
-  /* TIJDELIJK, test (BORING 2026-12-01, naar hun referentie van een eerder project, in de jubileumkleuren): ?creme=flow|glass|warm|cool
-     = vloeiend verloop door de creme achtergronden: grote zachte banen in de jubileumkleuren met een dunne rand, die heel langzaam
-     stromen, op creme. Eén kleine WebGL-shader (domain-warped noise, op ~1/3 van de schermmaat; de browser schaalt hem zacht op) tekent
-     het veld; elk creme blok (eigen creme achtergrond, minstens half zo breed als het scherm, het buitenste) krijgt een laag achter de
-     inhoud (z-index -2, onder het cursorspoor) met een schermgrote 2D-canvas waar het beeld in gekopieerd wordt. Die canvas wordt per
-     frame tegen de scroll in gezet, dus het veld staat stil op het scherm en loopt door alle creme blokken, geknipt op hun randen.
-     Scrollen duwt de stroming een beetje mee. Reduced motion: één stilstaand beeld.
-       flow: de hele jubileumreeks (honey, sunset, cayenne, flamingo, lagoon), dunne lagoon rand
+  /* TIJDELIJK, test (BORING 2026-12-01): ?creme=flow|glass|warm|cool = een stevige creme basis met één geanimeerde zwiep van het
+     jubileumverloop eroverheen, die van kleur wisselt terwijl hij beweegt (zoals het cursorspoor door de kleuren ging). De zwiep is
+     een zachte baan langs een golvende lijn die langzaam zwaait en opzij schuift, dikker en dunner wordt, met een dunne rand in de
+     tegenkleur en een lichte glans. Eén kleine WebGL-shader (op ~1/3 van de schermmaat, zacht opgeschaald) tekent hem; elk creme blok
+     (eigen creme achtergrond, minstens half zo breed als het scherm, het buitenste) krijgt een laag achter de inhoud (z-index -2) met
+     een schermgrote 2D-canvas waar het beeld in gekopieerd wordt, per frame tegen de scroll in gezet: de zwiep staat stil op het scherm
+     en loopt door alle creme blokken, geknipt op hun randen. Scrollen duwt hem een beetje mee. Reduced motion: één stilstaand beeld.
+       flow: de hele jubileumreeks (honey, sunset, cayenne, flamingo, lagoon)
        glass: als flow, gezien door verticale glasstroken zoals het merk ("verloop door glas", de hero)
-       warm: honey tot flamingo, dunne lagoon rand
-       cool: flamingo en lagoon, dunne honey rand
-     Afstellen: &cremeStrength=1 (kleur), &cremeSpeed=1, &cremeScale=1 (grootte van de banen), &cremeRes=0.35, &cremeStrips=9 (glass). */
+       warm: honey tot flamingo
+       cool: flamingo en lagoon
+     Afstellen: &cremeStrength=1 (dekking), &cremeSpeed=1, &cremeScale=1 (maat van de zwiep), &cremeRes=0.35, &cremeStrips=9 (glass). */
   var cremeMode = (location.search.match(/[?&]creme=(flow|glass|warm|cool)\b/) || [])[1];
   if (cremeMode) ready(function () {
     var q = new URLSearchParams(location.search);
     var opt = function (k, d) { var v = parseFloat(q.get(k)); return isNaN(v) ? d : v; };
     var STRENGTH = opt('cremeStrength', 1), SPEED = opt('cremeSpeed', 1), SCALE = opt('cremeScale', 1), RES = opt('cremeRes', 0.35);
-    var hex = function (h) { return [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255]; };
-    // lo/hi: stuk van de reeks honey (0) - sunset (.25) - cayenne (.5) - flamingo (.75) - lagoon (1); l: kleur van de dunne rand; aa/ba/la: sterkte
-    var P = {
-      flow: { lo: 0, hi: 1, l: '#0580CD', aa: 0.95, ba: 0.7, la: 0.5 },
-      glass: { lo: 0, hi: 1, l: '#0580CD', aa: 0.95, ba: 0.7, la: 0.5 },
-      warm: { lo: 0, hi: 0.75, l: '#0580CD', aa: 0.95, ba: 0.7, la: 0.5 },
-      cool: { lo: 0.72, hi: 1, l: '#FDAE04', aa: 0.95, ba: 0.7, la: 0.5 }
-    }[cremeMode];
+    // stuk van de reeks honey (0) - sunset (.25) - cayenne (.5) - flamingo (.75) - lagoon (1) waar de zwiep doorheen wisselt
+    var P = { flow: [0, 1], glass: [0, 1], warm: [0, 0.75], cool: [0.72, 1] }[cremeMode];
     var gl, prog, glCanvas = document.createElement('canvas');
     try { gl = glCanvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true }); } catch (e) { gl = null; }
-    if (!gl || !gl.getExtension('OES_standard_derivatives')) return;
+    if (!gl) return;
     var VS = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
     var FS = [
-      '#extension GL_OES_standard_derivatives : enable',
       'precision mediump float;',
-      'uniform vec2 uRes; uniform float uT, uScale, uStr, uLo, uHi, uStrips; uniform vec3 uL, uAl;',
+      'uniform vec2 uRes; uniform float uT, uScale, uStr, uLo, uHi, uStrips;',
       'vec2 h2(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return -1.0 + 2.0 * fract(sin(p) * 43758.5453); }',
       'float n(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);',
       '  return mix(mix(dot(h2(i), f), dot(h2(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0)), u.x),',
       '             mix(dot(h2(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0)), dot(h2(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0)), u.x), u.y); }',
-      'float fbm(vec2 p){ float f = 0.0, a = 0.5; for (int i = 0; i < 3; i++){ f += a * n(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.4; } return f; }',
       // jubileumreeks: honey, sunset, cayenne, flamingo, lagoon
       'vec3 pal(float x){ vec3 c0 = vec3(0.992,0.682,0.016), c1 = vec3(0.961,0.459,0.075), c2 = vec3(1.0,0.165,0.0), c3 = vec3(0.925,0.486,0.933), c4 = vec3(0.02,0.502,0.804);',
       '  float s = clamp(x, 0.0, 1.0) * 4.0; return s < 1.0 ? mix(c0, c1, s) : s < 2.0 ? mix(c1, c2, s - 1.0) : s < 3.0 ? mix(c2, c3, s - 2.0) : mix(c3, c4, s - 3.0); }',
+      'float tri(float x){ return abs(fract(x) * 2.0 - 1.0); }',   // heen en terug door de reeks, zonder sprong
       'void main(){',
       '  vec2 uv = gl_FragCoord.xy / uRes.y;',
-      '  if (uStrips > 0.0){',   // glasstroken: elke strook kijkt een stukje verschoven en gespiegeld naar het veld, zoals cilinderglas
+      '  if (uStrips > 0.0){',   // glasstroken: elke strook kijkt een stukje verschoven naar de zwiep, zoals cilinderglas
       '    float k = uv.x * uRes.y / uRes.x * uStrips, c = fract(k) - 0.5, id = floor(k);',
       '    uv.x += c * 0.22 + sin(id * 12.9898) * 0.05; uv.y += c * c * 0.08;',
       '  }',
-      '  vec2 p = mat2(0.8, -0.6, 0.6, 0.8) * uv * vec2(0.5, 1.1) * 0.3 / uScale;',
       '  float t = uT;',
-      '  vec2 q = vec2(fbm(p + vec2(0.0, t * 0.05)), fbm(p + vec2(5.2, 1.3) - t * 0.04));',
-      '  vec2 r = vec2(fbm(p + 1.3 * q + vec2(1.7, 9.2) + t * 0.035), fbm(p + 1.3 * q + vec2(8.3, 2.8) - t * 0.03));',
-      '  float f = fbm(p + 1.5 * r);',
-      // zwiepen: een brede zachte baan langs de lijn f = 0 en een smallere ernaast; de kleur loopt langs de baan door de reeks
-      '  float w = fwidth(f);',
-      '  float a = exp(-pow(f / 0.03, 2.0)), b = exp(-pow((f - 0.075) / 0.017, 2.0));',
-      '  float l = exp(-pow((f - 0.038) / (w * 4.0 + 0.004), 2.0)), hl = exp(-pow((f + 0.008) / 0.01, 2.0));',
-      '  float xa = abs(fract(uv.x * 0.22 + q.x * 0.7 + t * 0.012) * 2.0 - 1.0), xb = abs(fract(uv.x * 0.22 + q.y * 0.7 + 0.45 - t * 0.01) * 2.0 - 1.0);',
-      // over elkaar als voorvermenigvuldigde kleur op transparant: buiten de banen blijft de eigen creme van het blok zichtbaar
+      '  vec2 c = mat2(0.95, -0.31, 0.31, 0.95) * (uv - vec2(uRes.x / uRes.y * 0.5, 0.5)) / uScale;',   // licht schuin, midden van het scherm
+      '  float x = c.x + t * 0.04;',   // de zwiep schuift langzaam opzij
+      '  float yc = 0.17 * sin(x * 2.1 + t * 0.22) + 0.07 * sin(x * 4.3 - t * 0.31) + 0.25 * n(vec2(x * 0.7, t * 0.05));',
+      '  float d = c.y - yc, wd = 0.085 + 0.04 * sin(x * 1.6 - t * 0.18);',   // dikker en dunner langs de baan
+      '  float a = exp(-pow(d / wd, 2.0)), l = exp(-pow((d - wd * 1.05) / (wd * 0.14), 2.0)), hl = exp(-pow((d + wd * 0.3) / (wd * 0.18), 2.0));',
+      '  float ph = t * 0.07 + x * 0.15;',   // kleur wisselt met de tijd en loopt een beetje mee langs de zwiep
+      '  vec3 ca = pal(mix(uLo, uHi, tri(ph))), cl = pal(mix(uLo, uHi, tri(ph + 0.5)));',
       '  vec4 o = vec4(0.0); float k;',
-      '  k = clamp(b * uAl.y * uStr, 0.0, 1.0); o = vec4(pal(mix(uLo, uHi, xb)) * k, k) + o * (1.0 - k);',
-      '  k = clamp(a * uAl.x * uStr, 0.0, 1.0); o = vec4(pal(mix(uLo, uHi, xa)) * k, k) + o * (1.0 - k);',
-      '  k = clamp(l * uAl.z * uStr, 0.0, 1.0); o = vec4(uL * k, k) + o * (1.0 - k);',
-      '  k = clamp(hl * 0.22, 0.0, 1.0); o = vec4(vec3(1.0, 0.97, 0.92) * k, k) + o * (1.0 - k);',
+      '  k = clamp(a * 0.95 * uStr, 0.0, 1.0); o = vec4(ca * k, k);',
+      '  k = clamp(l * 0.5 * uStr, 0.0, 1.0); o = vec4(cl * k, k) + o * (1.0 - k);',
+      '  k = clamp(hl * a * 0.25, 0.0, 1.0); o = vec4(vec3(1.0, 0.97, 0.92) * k, k) + o * (1.0 - k);',
       '  if (uStrips > 0.0){ float e = abs(fract(gl_FragCoord.x / uRes.x * uStrips) - 0.5); k = smoothstep(0.42, 0.5, e) * 0.06 * o.a; o = vec4(vec3(1.0) * k, k) + o * (1.0 - k); }',   // zachte strookranden, alleen in de kleur
-      '  gl_FragColor = o;',
+      '  gl_FragColor = o;',   // voorvermenigvuldigd op transparant: rond de zwiep blijft de eigen creme van het blok zichtbaar
       '}'
     ].join('\n');
     function sh(type, src) { var o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
@@ -728,8 +717,8 @@
     var loc = gl.getAttribLocation(prog, 'p');
     gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     var U = function (k) { return gl.getUniformLocation(prog, k); };
-    gl.uniform3fv(U('uL'), hex(P.l)); gl.uniform1f(U('uLo'), P.lo); gl.uniform1f(U('uHi'), P.hi);
-    gl.uniform3fv(U('uAl'), [P.aa, P.ba, P.la]); gl.uniform1f(U('uScale'), SCALE); gl.uniform1f(U('uStr'), STRENGTH);
+    gl.uniform1f(U('uLo'), P[0]); gl.uniform1f(U('uHi'), P[1]);
+    gl.uniform1f(U('uScale'), SCALE); gl.uniform1f(U('uStr'), STRENGTH);
     gl.uniform1f(U('uStrips'), cremeMode === 'glass' ? opt('cremeStrips', 9) : 0);
     var uRes = U('uRes'), uT = U('uT');
     // creme blokken
