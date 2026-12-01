@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.50.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.51.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -693,6 +693,14 @@
       '  k = clamp(l * 0.5 * uStr, 0.0, 1.0); o = vec4(cl * k, k) + o * (1.0 - k);',
       '  k = clamp(hl * a * 0.25, 0.0, 1.0); o = vec4(vec3(1.0, 0.97, 0.92) * k, k) + o * (1.0 - k);',
       '  return o; }',
+      // quote: middellijn als functie van de schermbreedte (y omhoog). Schuin oplopend (helling wisselt langzaam), golvend, en met een
+      // zachte bodem (softplus): komt de lijn te laag, dan loopt hij er vloeiend langs in plaats van eronder te zakken, zodat de zwiep
+      // nooit de onderrand van de sectie haalt (daar grenst creme aan creme)
+      'float ycq(float x, float t){',
+      '  float xs = x / uScale + t * 0.04;',
+      '  float y = 0.55 + 0.12 * sin(t * 0.07) + x * (0.33 + 0.25 * sin(t * 0.05 + 0.6))',
+      '    + (0.17 * sin(xs * 2.1 + t * 0.22) + 0.06 * sin(xs * 4.3 - t * 0.31) + 0.22 * n(vec2(xs * 0.7, t * 0.05))) * uScale;',
+      '  return 0.27 + log(1.0 + exp((y - 0.27) * 18.0)) / 18.0; }',
       'void main(){',
       '  vec2 uv = (gl_FragCoord.xy - vec2(0.0, uRes.y * 0.25)) / (uRes.y * 0.5);',   // het beeld is twee schermen hoog: het scherm is de middelste helft (y 0..1)
       '  if (uStrips > 0.0){',   // glasstroken: elke strook kijkt een stukje verschoven naar de zwiep, zoals cilinderglas
@@ -700,12 +708,10 @@
       '    uv.x += c * 0.22 + sin(id * 12.9898) * 0.05; uv.y += c * c * 0.08;',
       '  }',
       '  float t = uT, asp = uRes.x / (uRes.y * 0.5); vec4 o;',
-      '  if (uLayout < 0.5){',   // één zwiep door het midden van het scherm
-      '    float an = 0.32 + 0.22 * sin(t * 0.05), cs = cos(an), sn = sin(an);',   // de hoek draait langzaam heen en weer
-      '    vec2 c = mat2(cs, -sn, sn, cs) * (uv - vec2(asp * 0.5, 0.5 + 0.14 * sin(t * 0.07))) / uScale;',   // de hele zwiep zakt en stijgt
-      '    float x = c.x + t * 0.04;',
-      '    float yc = 0.25 * sin(x * 2.1 + t * 0.22) + 0.08 * sin(x * 4.3 - t * 0.31) + 0.3 * n(vec2(x * 0.7, t * 0.05));',
-      '    o = rib(c.y - yc, 0.085 + 0.04 * sin(x * 1.6 - t * 0.18), x, t, 0.0);',
+      '  if (uLayout < 0.5){',   // één zwiep over het scherm
+      '    float x = uv.x - asp * 0.5, yc = ycq(x, t), sl = (ycq(x + 0.01, t) - ycq(x - 0.01, t)) / 0.02;',
+      '    float xs = x / uScale + t * 0.04;',
+      '    o = rib((uv.y - yc) / sqrt(1.0 + sl * sl), (0.085 + 0.035 * sin(xs * 1.6 - t * 0.18)) * uScale, xs, t, 0.0);',
       '  } else {',   // twee zwiepen in de hoeken (linksonder, rechtsboven) die om het tekstvlak uBox heen lopen (in schermhoogtes, y omhoog)
       '    vec2 q = vec2(1.0, 1.15), pa = uv, pb = vec2(asp, 1.0) - uv;',
       '    float ra = length(uBox.xy * q) - 0.14 - 0.09 * (0.5 + 0.5 * sin(t * 0.06)), rb = length((vec2(asp, 1.0) - uBox.zw) * q) - 0.14 - 0.09 * (0.5 + 0.5 * sin(t * 0.05 + 2.0));',   // zwellen in en uit, alleen van de titel af
