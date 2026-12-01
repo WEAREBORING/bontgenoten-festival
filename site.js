@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.43.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.44.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -531,7 +531,7 @@
     });
   }).catch(function (e) { console.error('site.js:', e); });
 
-  /* data-bgf-trail (op main-wrapper van de pagina, BORING 2026-12-01): cursorspoor van ODB's engine (live masker), BORING's keuze uit
+  /* ?trail (BORING 2026-12-01: niet standaard, alleen om te laten zien): cursorspoor van ODB's engine (live masker), BORING's keuze uit
      tests/odb-tens ("BORING pick", beslissingen 2026-11-23), zonder glasstroken en snel vol zichtbaar.
      Het spoor ligt áchter de inhoud op de creme achtergrond: de canvas hangt in een laag (z-index -1, overflow hidden) in het creme
      blok onder de cursor (de sectie of het component met de creme achtergrond, minstens half zo breed als het scherm), dus tekst en
@@ -539,7 +539,7 @@
      boven een donker vlak komt er geen spoor bij en verdwijnt het drie keer zo snel. Met muis, WebGL2, zonder reduced motion.
      Afstellen zonder release via de URL: ?trailRadius=80&trailLife=1.2 (radius, soft, life, shrink, carry, follow, speedFull, minSpeed,
      base) en engine-sleutels als ?trail.blurMin=0.02. In de console: document.querySelector('.bgf-trail').bgfTrail.state() */
-  if (document.querySelector('[data-bgf-trail]') && gradientSrc && finePointer.matches && !reduce.matches && hasWebgl2()) load(gradientSrc).then(function () {
+  if (/[?&]trail\b/.test(location.search) && gradientSrc && finePointer.matches && !reduce.matches && hasWebgl2()) load(gradientSrc).then(function () {
     var q = new URLSearchParams(location.search);
     // base: maat van een nieuw stukje spoor bij langzaam bewegen (deel van radius); speedFull: snelheid (px/s) waarbij het vol is
     var M = { radius: 55, soft: 0.35, life: 0.8, shrink: 1, carry: 0.32, follow: 0.07, speedFull: 420, minSpeed: 15, base: 0.8, res: 0.3 };
@@ -650,31 +650,88 @@
     cv.bgfTrail = { M: M, E: E, state: function () { return { pts: pts.length, on: on, head: head, host: host && host.className, playing: g && g.playing }; } };
   }).catch(function (e) { console.error('site.js:', e); });
 
-  /* TIJDELIJK, test (BORING 2026-12-01): ?creme=drift|follow|scroll|edge = rustig vloeiend verloop in de jubileumkleuren door de creme
-     achtergronden. Elk creme blok (eigen creme achtergrond, minstens half zo breed als het scherm, het buitenste) krijgt een laag achter
-     de inhoud (z-index -2, onder het cursorspoor) met een schermgroot veld zachte kleurvlekken; dat veld wordt per frame tegen de scroll
-     in gezet, dus het staat stil op het scherm en "lekt" door alle creme blokken, net als het spoor geknipt op hun randen. Vlekken =
-     radial-gradients die alleen met transform bewegen (goedkoop). Varianten:
-       drift: vier grote vlekken drijven heel langzaam rond
-       follow: als drift, en één vlek kruipt met veel vertraging naar de muis
-       scroll: scrollen roert: de vlekken verschuiven met de scroll (elk op eigen snelheid) en rekken mee met de vaart
-       edge: de kleur blijft aan de randen van het scherm en schuift daar langs; het midden blijft creme
-     Afstellen: &cremeOpacity=0.35 &cremeSpeed=1 &cremeSize=1 (schaal van de vlekken). Zonder reduced motion. */
-  var cremeMode = (location.search.match(/[?&]creme=(drift|follow|scroll|edge)\b/) || [])[1];
-  if (cremeMode && !reduce.matches) ready(function () {
+  /* TIJDELIJK, test (BORING 2026-12-01, naar hun referentie van een eerder project, in de jubileumkleuren): ?creme=flow|glass|warm|cool
+     = vloeiend verloop door de creme achtergronden: grote zachte banen in de jubileumkleuren met een dunne rand, die heel langzaam
+     stromen, op creme. Eén kleine WebGL-shader (domain-warped noise, op ~1/3 van de schermmaat; de browser schaalt hem zacht op) tekent
+     het veld; elk creme blok (eigen creme achtergrond, minstens half zo breed als het scherm, het buitenste) krijgt een laag achter de
+     inhoud (z-index -2, onder het cursorspoor) met een schermgrote 2D-canvas waar het beeld in gekopieerd wordt. Die canvas wordt per
+     frame tegen de scroll in gezet, dus het veld staat stil op het scherm en loopt door alle creme blokken, geknipt op hun randen.
+     Scrollen duwt de stroming een beetje mee. Reduced motion: één stilstaand beeld.
+       flow: de hele jubileumreeks (honey, sunset, cayenne, flamingo, lagoon), dunne lagoon rand
+       glass: als flow, gezien door verticale glasstroken zoals het merk ("verloop door glas", de hero)
+       warm: honey tot flamingo, dunne lagoon rand
+       cool: flamingo en lagoon, dunne honey rand
+     Afstellen: &cremeStrength=1 (kleur), &cremeSpeed=1, &cremeScale=1 (grootte van de banen), &cremeRes=0.35, &cremeStrips=9 (glass). */
+  var cremeMode = (location.search.match(/[?&]creme=(flow|glass|warm|cool)\b/) || [])[1];
+  if (cremeMode) ready(function () {
     var q = new URLSearchParams(location.search);
     var opt = function (k, d) { var v = parseFloat(q.get(k)); return isNaN(v) ? d : v; };
-    var OPACITY = opt('cremeOpacity', cremeMode === 'edge' ? 0.45 : 0.35), SPEED = opt('cremeSpeed', 1), SIZE = opt('cremeSize', 1);
-    var CREME = 'rgb(244, 234, 225)';
-    // vlekken: kleur, rustpunt (vw/vh), uitslag (vw/vh), tempo, fase, maat (vmax)
-    var BLOBS = cremeMode === 'edge' ? [
-      { c: '#FDAE04', x: 0, y: 10, ax: 4, ay: 40, w: 0.05, p: 0, r: 55 }, { c: '#EC7CEE', x: 100, y: 80, ax: 4, ay: 40, w: 0.04, p: 2, r: 55 },
-      { c: '#0580CD', x: 70, y: 100, ax: 35, ay: 4, w: 0.045, p: 4, r: 50 }, { c: '#F57513', x: 30, y: 0, ax: 35, ay: 4, w: 0.035, p: 1, r: 50 }
-    ] : [
-      { c: '#FDAE04', x: 20, y: 25, ax: 18, ay: 14, w: 0.05, p: 0, r: 60 }, { c: '#EC7CEE', x: 80, y: 30, ax: 16, ay: 18, w: 0.04, p: 2, r: 55 },
-      { c: '#0580CD', x: 65, y: 80, ax: 20, ay: 12, w: 0.045, p: 4, r: 50 }, { c: '#F57513', x: 25, y: 75, ax: 14, ay: 16, w: 0.035, p: 1, r: 50 }
-    ];
-    var hosts = [], layers = [];
+    var STRENGTH = opt('cremeStrength', 1), SPEED = opt('cremeSpeed', 1), SCALE = opt('cremeScale', 1), RES = opt('cremeRes', 0.35);
+    var hex = function (h) { return [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255]; };
+    // lo/hi: stuk van de reeks honey (0) - sunset (.25) - cayenne (.5) - flamingo (.75) - lagoon (1); l: kleur van de dunne rand; aa/ba/la: sterkte
+    var P = {
+      flow: { lo: 0, hi: 0.95, l: '#0580CD', aa: 0.75, ba: 0.55, la: 0.35 },
+      glass: { lo: 0, hi: 0.95, l: '#0580CD', aa: 0.75, ba: 0.55, la: 0.35 },
+      warm: { lo: 0, hi: 0.75, l: '#0580CD', aa: 0.75, ba: 0.55, la: 0.35 },
+      cool: { lo: 0.72, hi: 1, l: '#FDAE04', aa: 0.7, ba: 0.55, la: 0.4 }
+    }[cremeMode];
+    var gl, prog, glCanvas = document.createElement('canvas');
+    try { gl = glCanvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true }); } catch (e) { gl = null; }
+    if (!gl || !gl.getExtension('OES_standard_derivatives')) return;
+    var VS = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
+    var FS = [
+      '#extension GL_OES_standard_derivatives : enable',
+      'precision mediump float;',
+      'uniform vec2 uRes; uniform float uT, uScale, uStr, uLo, uHi, uStrips; uniform vec3 uL, uAl;',
+      'vec2 h2(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return -1.0 + 2.0 * fract(sin(p) * 43758.5453); }',
+      'float n(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);',
+      '  return mix(mix(dot(h2(i), f), dot(h2(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0)), u.x),',
+      '             mix(dot(h2(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0)), dot(h2(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0)), u.x), u.y); }',
+      'float fbm(vec2 p){ float f = 0.0, a = 0.5; for (int i = 0; i < 3; i++){ f += a * n(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.4; } return f; }',
+      // jubileumreeks: honey, sunset, cayenne, flamingo, lagoon
+      'vec3 pal(float x){ vec3 c0 = vec3(0.992,0.682,0.016), c1 = vec3(0.961,0.459,0.075), c2 = vec3(1.0,0.165,0.0), c3 = vec3(0.925,0.486,0.933), c4 = vec3(0.02,0.502,0.804);',
+      '  float s = clamp(x, 0.0, 1.0) * 4.0; return s < 1.0 ? mix(c0, c1, s) : s < 2.0 ? mix(c1, c2, s - 1.0) : s < 3.0 ? mix(c2, c3, s - 2.0) : mix(c3, c4, s - 3.0); }',
+      'void main(){',
+      '  vec2 uv = gl_FragCoord.xy / uRes.y;',
+      '  if (uStrips > 0.0){',   // glasstroken: elke strook kijkt een stukje verschoven en gespiegeld naar het veld, zoals cilinderglas
+      '    float k = uv.x * uRes.y / uRes.x * uStrips, c = fract(k) - 0.5, id = floor(k);',
+      '    uv.x += c * 0.22 + sin(id * 12.9898) * 0.05; uv.y += c * c * 0.08;',
+      '  }',
+      '  vec2 p = mat2(0.8, -0.6, 0.6, 0.8) * uv * vec2(0.5, 1.1) * 0.75 / uScale;',
+      '  float t = uT;',
+      '  vec2 q = vec2(fbm(p + vec2(0.0, t * 0.05)), fbm(p + vec2(5.2, 1.3) - t * 0.04));',
+      '  vec2 r = vec2(fbm(p + 1.6 * q + vec2(1.7, 9.2) + t * 0.035), fbm(p + 1.6 * q + vec2(8.3, 2.8) - t * 0.03));',
+      '  float f = fbm(p + 1.9 * r);',
+      '  float a = smoothstep(0.04, 0.3, f), b = smoothstep(-0.06, -0.3, f);',
+      '  float w = fwidth(f), l = exp(-pow((f - 0.03) / (w * 5.0 + 0.006), 2.0)), hl = exp(-pow((f - 0.19) / (w * 8.0 + 0.01), 2.0));',
+      '  float xa = abs(fract(f * 0.9 + q.x * 0.5 + t * 0.013) * 2.0 - 1.0), xb = abs(fract(f * 0.9 + q.y * 0.5 + 0.33 - t * 0.01) * 2.0 - 1.0);',
+      // over elkaar leggen als voorvermenigvuldigde kleur op transparant: waar geen kleur is laat de laag de eigen creme van het blok zien
+      '  vec4 o = vec4(0.0); float k;',
+      '  k = clamp(b * uAl.y * uStr, 0.0, 1.0); o = vec4(pal(mix(uLo, uHi, xb)) * k, k) + o * (1.0 - k);',
+      '  k = clamp(a * uAl.x * uStr, 0.0, 1.0); o = vec4(pal(mix(uLo, uHi, xa)) * k, k) + o * (1.0 - k);',
+      '  k = clamp(l * uAl.z * uStr, 0.0, 1.0); o = vec4(uL * k, k) + o * (1.0 - k);',
+      '  k = clamp(hl * a * 0.35, 0.0, 1.0); o = vec4(vec3(1.0, 0.98, 0.95) * k, k) + o * (1.0 - k);',
+      '  if (uStrips > 0.0){ float e = abs(fract(gl_FragCoord.x / uRes.x * uStrips) - 0.5); k = smoothstep(0.42, 0.5, e) * 0.06; o = vec4(vec3(1.0) * k, k) + o * (1.0 - k); }',   // zachte strookranden
+      '  gl_FragColor = o;',
+      '}'
+    ].join('\n');
+    function sh(type, src) { var o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
+    try {
+      prog = gl.createProgram();
+      gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+    } catch (e) { console.error('site.js creme:', e); return; }
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    var loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    var U = function (k) { return gl.getUniformLocation(prog, k); };
+    gl.uniform3fv(U('uL'), hex(P.l)); gl.uniform1f(U('uLo'), P.lo); gl.uniform1f(U('uHi'), P.hi);
+    gl.uniform3fv(U('uAl'), [P.aa, P.ba, P.la]); gl.uniform1f(U('uScale'), SCALE); gl.uniform1f(U('uStr'), STRENGTH);
+    gl.uniform1f(U('uStrips'), cremeMode === 'glass' ? opt('cremeStrips', 9) : 0);
+    var uRes = U('uRes'), uT = U('uT');
+    // creme blokken
+    var CREME = 'rgb(244, 234, 225)', hosts = [], layers = [];
     [].forEach.call(document.querySelectorAll('section, div, footer'), function (el) {
       if (el.closest('[data-bgf-nav]') || getComputedStyle(el).backgroundColor !== CREME) return;
       if (el.offsetWidth < window.innerWidth * 0.5 || el.offsetHeight < 150) return;
@@ -684,53 +741,42 @@
     hosts.forEach(function (host) {
       if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
       host.style.isolation = 'isolate';
-      var layer = document.createElement('div'), stage = document.createElement('div');
-      layer.className = 'bgf-creme'; layer.setAttribute('aria-hidden', 'true'); layer.style.opacity = OPACITY;
-      stage.className = 'bgf-creme-stage';
-      stage.blobs = BLOBS.map(function (b) {
-        var d = document.createElement('div');
-        d.className = 'bgf-creme-blob';
-        d.style.width = d.style.height = (b.r * SIZE) + 'vmax';
-        d.style.background = 'radial-gradient(closest-side, ' + b.c + ', transparent)';
-        stage.appendChild(d);
-        return d;
-      });
-      layer.appendChild(stage);
+      var layer = document.createElement('div'), cv = document.createElement('canvas');
+      layer.className = 'bgf-creme'; layer.setAttribute('aria-hidden', 'true');
+      cv.className = 'bgf-creme-canvas';
+      layer.appendChild(cv);
       host.insertBefore(layer, host.firstChild);
-      layer.stage = stage;
+      layer.cv = cv; layer.ctx = cv.getContext('2d');
       layers.push(layer);
     });
-    var visible = new Set();
-    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) visible.add(e.target); else visible.delete(e.target); }); });
+    var W = 0, H = 0;
+    function size() {
+      W = Math.max(2, Math.round(window.innerWidth * RES)); H = Math.max(2, Math.round(window.innerHeight * RES));
+      glCanvas.width = W; glCanvas.height = H; gl.viewport(0, 0, W, H); gl.uniform2f(uRes, W, H);
+      layers.forEach(function (l) { l.cv.width = W; l.cv.height = H; l.drawn = false; });
+      dirty = true;
+    }
+    var visible = new Set(), dirty = true, lastDraw = -1e9, t0 = performance.now();
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { visible.add(e.target); dirty = true; } else visible.delete(e.target); }); });
     layers.forEach(function (l) { io.observe(l); });
-    var mx = 50, my = 50, fx = 50, fy = 50, lastY = window.scrollY, vel = 0;
-    window.addEventListener('pointermove', function (e) { mx = e.clientX / window.innerWidth * 100; my = e.clientY / window.innerHeight * 100; }, { passive: true });
-    var t0 = performance.now(), prev = t0;
+    size();
+    window.addEventListener('resize', size);
+    var still = reduce.matches;
     (function frame(now) {
       requestAnimationFrame(frame);
-      if (!visible.size) { prev = now; return; }
-      var t = (now - t0) / 1000 * SPEED, dt = Math.min(0.05, (now - prev) / 1000);
-      prev = now;
-      var dy = window.scrollY - lastY;
-      lastY = window.scrollY;
-      vel += (dy / Math.max(dt, 0.001) - vel) * Math.min(1, dt * 4);   // scrollvaart (px/s), afgevlakt
-      var f = 1 - Math.pow(0.98, dt * 60);   // follow: veel vertraging
-      fx += (mx - fx) * f; fy += (my - fy) * f;
-      var vw = window.innerWidth / 100, vh = window.innerHeight / 100;
-      var pos = BLOBS.map(function (b, i) {
-        var x = b.x + b.ax * Math.sin(t * b.w * 6.283 + b.p), y = b.y + b.ay * Math.cos(t * b.w * 5.1 + b.p * 1.3), sx = 1, sy = 1;
-        if (cremeMode === 'follow' && i === 0) { x = fx; y = fy; }
-        if (cremeMode === 'scroll') {
-          y = ((y - window.scrollY / vh * (0.15 + i * 0.07)) % 140 + 140) % 140 - 20;   // elk op eigen snelheid, rondlopend
-          sy = 1 + Math.min(0.6, Math.abs(vel) / 4000); sx = 1 / Math.sqrt(sy);
-        }
-        var r = b.r * SIZE / 2;
-        return 'translate(' + (x * vw - r * Math.max(vw, vh)) + 'px, ' + (y * vh - r * Math.max(vw, vh)) + 'px) scale(' + sx + ', ' + sy + ')';
-      });
-      visible.forEach(function (layer) {
-        var rr = layer.getBoundingClientRect();
-        layer.stage.style.transform = 'translate(' + -rr.left + 'px, ' + -rr.top + 'px)';
-        layer.stage.blobs.forEach(function (d, i) { d.style.transform = pos[i]; });
+      if (!visible.size) return;
+      // stromen: max ~30 beelden per seconde (het veld beweegt traag); scrollen duwt de stroming mee
+      if (dirty || (!still && now - lastDraw >= 33)) {
+        lastDraw = now; dirty = false;
+        gl.uniform1f(uT, still ? 12 : ((now - t0) / 1000 * SPEED + window.scrollY * 0.0006));
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        visible.forEach(function (l) { l.ctx.clearRect(0, 0, W, H); l.ctx.drawImage(glCanvas, 0, 0); l.drawn = true; });
+      }
+      // elk frame: de canvas tegen de scroll in, zodat het veld stil op het scherm staat
+      visible.forEach(function (l) {
+        if (!l.drawn) { l.ctx.clearRect(0, 0, W, H); l.ctx.drawImage(glCanvas, 0, 0); l.drawn = true; }
+        var r = l.getBoundingClientRect();
+        l.cv.style.transform = 'translate(' + Math.round(-r.left) + 'px, ' + Math.round(-r.top) + 'px)';   // hele pixels: aangrenzende blokken schalen het beeld gelijk op, geen naad
       });
     })(t0);
   });
