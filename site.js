@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.40.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.41.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -531,35 +531,48 @@
     });
   }).catch(function (e) { console.error('site.js:', e); });
 
-  /* TIJDELIJK, test (BORING 2026-12-01): ?trail = cursorspoor van ODB's engine (live masker) met BORING's keuze uit tests/odb-tens
-     ("BORING pick", beslissingen 2026-11-23). Alleen op creme: er komt alleen spoor bij waar onder de cursor creme ligt (geen foto,
-     video, canvas, svg of donker vlak); ligt het spoor na scrollen niet meer op creme, dan verdwijnt het drie keer zo snel. Eén vaste
-     canvas over de pagina met mix-blend-mode multiply (site.css .bgf-trail): zwarte tekst blijft zwart. Met muis, WebGL2, zonder
-     reduced motion. Bijstellen via de URL: ?trail&trailRadius=80&trailLife=1.2 (radius, soft, life, shrink, carry, follow) en
-     engine-sleutels als ?trail&trail.blurMin=0.02.
-     shortcut: een blob vlak naast een foto valt tot zijn straal over de rand; bij akkoord netjes knippen. */
+  /* TIJDELIJK, test (BORING 2026-12-01): ?trail = cursorspoor van ODB's engine (live masker), BORING's keuze uit tests/odb-tens
+     ("BORING pick", beslissingen 2026-11-23), zonder glasstroken en sneller vol zichtbaar (BORING 2026-12-01, tweede ronde).
+     Het spoor ligt áchter de inhoud op de creme achtergrond: de canvas hangt in een laag (z-index -1, overflow hidden) in het creme
+     blok onder de cursor (de sectie of het component met de creme achtergrond, minstens half zo breed als het scherm), dus tekst en
+     foto's liggen erover en de rand van het blok knipt het af. Gaat de cursor naar een ander creme blok, dan verhuist de laag mee;
+     boven een donker vlak komt er geen spoor bij en verdwijnt het drie keer zo snel. Met muis, WebGL2, zonder reduced motion.
+     Bijstellen via de URL: ?trail&trailRadius=80&trailLife=1.2 (radius, soft, life, shrink, carry, follow, speedFull, minSpeed, base)
+     en engine-sleutels als ?trail&trail.blurMin=0.02. In de console: document.querySelector('.bgf-trail').bgfTrail.state() */
   if (/[?&]trail\b/.test(location.search) && gradientSrc && finePointer.matches && !reduce.matches && hasWebgl2()) load(gradientSrc).then(function () {
     var q = new URLSearchParams(location.search);
-    var M = { radius: 50, soft: 0.35, life: 0.8, shrink: 1, carry: 0.32, follow: 0.07, speedFull: 960, minSpeed: 40, res: 0.3 };
+    // base: maat van een nieuw stukje spoor bij langzaam bewegen (deel van radius); speedFull: snelheid (px/s) waarbij het vol is
+    var M = { radius: 55, soft: 0.35, life: 0.8, shrink: 1, carry: 0.32, follow: 0.07, speedFull: 420, minSpeed: 15, base: 0.8, res: 0.3 };
     Object.keys(M).forEach(function (key) { var v = parseFloat(q.get('trail' + key[0].toUpperCase() + key.slice(1))); if (!isNaN(v)) M[key] = v; });
-    var E = { colorMode: 'shape', transparent: true, animZoom: false, floatAmp: 0, lens: false, pointerStrips: true, shapeLo: 0.38, shapeHi: 0.63,
-      blurMin: 0.011, animBlur: true, maskInfl: 1.2, gSoft: 0.6, fluidAmt: 1.1, fluidSwirl: 0.8, glassType: 'cilinder', dispMin: 0.04, randOff: 0.48 };
+    // BORING pick, en alles wat per glasstrook verschilt op 0 (zoals 'Pick, no strips' in tests/odb-tens): één doorlopende vorm
+    var E = { colorMode: 'shape', transparent: true, animZoom: false, floatAmp: 0, lens: false, pointerStrips: false, shapeLo: 0.38, shapeHi: 0.63,
+      blurMin: 0.011, animBlur: true, maskInfl: 1.2, gSoft: 0.6, fluidAmt: 1.1, fluidSwirl: 0.8, glassType: 'cilinder',
+      dispMin: 0, dispMax: 0, randOff: 0, shiftB: 0, widthVar: 0, ripAmt: 0, frost: 0, edge: 0, stripColorRand: 0, stripColorStep: 0, gStripCouple: 0, gPulseAmp: 0 };
     q.forEach(function (v, key) { if (key.indexOf('trail.') === 0) E[key.slice(6)] = v === 'true' ? true : v === 'false' ? false : isNaN(parseFloat(v)) ? v : parseFloat(v); });
-    var cv = document.createElement('canvas');
+    var layer = document.createElement('div'), cv = document.createElement('canvas'), host = null, g = null;
+    layer.className = 'bgf-trail-layer';
+    layer.setAttribute('aria-hidden', 'true');
     cv.className = 'bgf-trail';
-    cv.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(cv);
-    var g = window.BGFGradient.create(cv, { preset: 'bgf-interactive', text: '10', autoplay: true, maxDpr: 1 });
-    g.setState(E);
+    layer.appendChild(cv);
+    // de laag in een ander creme blok hangen; dat blok wordt een eigen stapel (isolation), zodat z-index -1 boven zijn achtergrond blijft
+    function moveTo(el) {
+      if (el === host) return;
+      if (host) { host.style.position = host.bgfTrailPos; host.style.isolation = host.bgfTrailIso; }
+      host = el;
+      host.bgfTrailPos = host.style.position; host.bgfTrailIso = host.style.isolation;
+      if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      host.style.isolation = 'isolate';
+      host.insertBefore(layer, host.firstChild);
+      if (!g) { g = window.BGFGradient.create(cv, { preset: 'bgf-interactive', text: '10', autoplay: true, maxDpr: 1 }); g.setState(E); size(); g.setMask(mask); }
+    }
     var mask = document.createElement('canvas'), ctx = mask.getContext('2d'), W, H, inset;
     function size() {
+      if (!g) return;
       W = window.innerWidth; H = window.innerHeight; inset = g.maskInset;
       mask.width = Math.max(2, Math.round(W * M.res / (1 - 2 * inset)));
       mask.height = Math.max(2, Math.round(H * M.res / (1 - 2 * inset)));
     }
-    size();
     window.addEventListener('resize', size);
-    g.setMask(mask);
     var mx = function (x) { return mask.width * inset + x * M.res; }, my = function (y) { return mask.height * inset + y * M.res; };
     function blob(x, y, r) {
       var R = r * M.res;
@@ -568,28 +581,29 @@
       gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(mx(x), my(y), R, 0, 7); ctx.fill();
     }
-    // creme onder (x, y)? Het bovenste element met een eigen achtergrond (of beeld) beslist; nav en cursor tellen niet mee
+    // het creme blok onder (x, y): het bovenste element met een eigen achtergrond beslist (foto's, tekst en canvassen hebben er geen
+    // en tellen dus niet); nav en cursor tellen niet mee; body/html niet (de creme pagina naast de kaarten)
     var CREME = 'rgb(244, 234, 225)';
-    function creme(x, y) {
+    function hostAt(x, y) {
       var stack = document.elementsFromPoint(x, y);
       for (var i = 0; i < stack.length; i++) {
         var el = stack[i];
-        if (el === cv || el.closest('[data-bgf-nav], .bgf-cursor, .bgf-cursor-label')) continue;
-        if (/^(img|video|canvas|iframe)$/i.test(el.tagName) || el.closest('svg')) return false;
+        if (el === document.body || el === document.documentElement) return null;
+        if (el.closest('[data-bgf-nav], .bgf-cursor, .bgf-cursor-label')) continue;
         var bg = getComputedStyle(el).backgroundColor, a = bg.match(/rgba\(.*,\s*([\d.]+)\)$/);
         if (a && +a[1] < 0.5) continue;
-        return bg === CREME;
+        if (bg !== CREME) return null;
+        var r = el.getBoundingClientRect();
+        return r.width >= window.innerWidth * 0.5 && r.height >= 150 ? el : null;
       }
-      return false;
+      return null;
     }
     var pts = [], tx, ty, px, py, lx, ly, ppx, ppy, spd = 0, head = 0, on = false, last = performance.now(), idle = 0, checked = 0, dirty = true;
     window.addEventListener('pointermove', function (e) {
       if (e.pointerType !== 'mouse') return;
       tx = e.clientX; ty = e.clientY;
       if (px === undefined) { px = lx = ppx = tx; py = ly = ppy = ty; }
-      g.setPointer(tx / W, ty / H);
     }, { passive: true });
-    document.documentElement.addEventListener('pointerleave', function () { g.setPointer(null); });
     // zoals tests/odb-tens frame(): de kop volgt de muis met wat vertraging, punten erachter drijven nog wat door en krimpen
     function frame(now) {
       requestAnimationFrame(frame);
@@ -601,20 +615,25 @@
       var vx = px - ppx, vy = py - ppy;
       ppx = px; ppy = py;
       spd += (Math.hypot(vx, vy) / Math.max(dt, 0.001) - spd) * (1 - Math.pow(0.0005, dt));
-      if (now - checked > 66) { checked = now; on = creme(px, py); }   // ~15× per seconde is genoeg
+      if (now - checked > 66) { checked = now; var h = hostAt(px, py); on = !!h; if (h) moveTo(h); }   // ~15× per seconde is genoeg
+      if (!g) return;
       var strength = on ? Math.min(1, Math.max(0, (spd - M.minSpeed) / M.speedFull)) : 0;
-      head += (strength - head) * (1 - Math.pow(0.001, dt));
+      var size1 = strength > 0.02 ? M.base + (1 - M.base) * strength : 0;   // al bij langzaam bewegen bijna vol (base), niet eerst een dun penseel
+      head += (size1 - head) * (1 - Math.pow(0.001, dt));
       var dx = px - lx, dy = py - ly, dist = Math.hypot(dx, dy), step = Math.max(3, M.radius * 0.15);
-      if (strength > 0.02 && dist >= step) {
+      if (size1 && dist >= step) {
         var n = Math.min(16, Math.floor(dist / step));
-        for (var i = 1; i <= n; i++) pts.push({ x: lx + dx * i / n, y: ly + dy * i / n, vx: vx / dt * M.carry, vy: vy / dt * M.carry, r0: M.radius * (0.5 + 0.5 * strength), t: now });
+        for (var i = 1; i <= n; i++) pts.push({ x: lx + dx * i / n, y: ly + dy * i / n, vx: vx / dt * M.carry, vy: vy / dt * M.carry, r0: M.radius * size1, t: now });
       }
-      if (strength <= 0.02 || dist >= step) { lx = px; ly = py; }
+      if (!size1 || dist >= step) { lx = px; ly = py; }
       var life = M.life * 1000, damp = Math.pow(0.02, dt);
       if (!on) pts.forEach(function (p) { p.t -= dt * 2000; });   // niet meer op creme: drie keer zo snel weg
       pts = pts.filter(function (p) { return now - p.t < life; }).slice(-160);
       var active = pts.length > 0 || head > 0.01;
       if (active || dirty) {
+        // de canvas beslaat het scherm: tegen de verschuiving van de laag (het blok scrolt) in zetten
+        var r = layer.getBoundingClientRect();
+        cv.style.transform = 'translate(' + -r.left + 'px, ' + -r.top + 'px)';
         ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, mask.width, mask.height);
         ctx.globalCompositeOperation = 'lighter';
         pts.forEach(function (p) {
@@ -628,7 +647,7 @@
       } else if (g.playing && now - idle > 600) g.pause();   // niets te zien: de GPU rust
     }
     requestAnimationFrame(frame);
-    cv.bgfTrail = { engine: g, mask: mask, M: M, state: function () { return { pts: pts.length, on: on, head: head, playing: g.playing }; } };   // om af te stellen in de console
+    cv.bgfTrail = { M: M, E: E, state: function () { return { pts: pts.length, on: on, head: head, host: host && host.className, playing: g && g.playing }; } };
   }).catch(function (e) { console.error('site.js:', e); });
 
   /* data-bgf-hero (Section - Hero): [data-bgf-hero-item] komen om de beurt omhoog in beeld na de paginaovergang, [data-bgf-hero-fade]
@@ -653,10 +672,11 @@
         //   space: 60vh lucht tussen hero en line-up, het woord landt zoals nu en staat los in beeld voordat de kop en kaarten eroverheen komen
         //   early: het woord landt na 60% van de eerste schermhoogte, 35vh lucht
         //   title: als early, en de kop "LINE-UP" alleen voor schermlezers: het woord in het glas is de titel
-        var word = lineupSection && (location.search.match(/[?&]lineupword=(space|early|title)\b/) || [])[1];
-        var land = word && word !== 'space' ? 0.6 : 1, lineupTitle = lineupSection && lineupSection.querySelector('.lineup_title');
+        //   mid (BORING 2026-12-01: tussen space en early): het woord landt na 80% van de eerste schermhoogte, 48vh lucht
+        var word = lineupSection && (location.search.match(/[?&]lineupword=(space|early|title|mid)\b/) || [])[1];
+        var land = { early: 0.6, title: 0.6, mid: 0.8 }[word] || 1, lineupTitle = lineupSection && lineupSection.querySelector('.lineup_title');
         if (word) {
-          lineupSection.style.paddingTop = word === 'space' ? '60vh' : '35vh';
+          lineupSection.style.paddingTop = { space: '60vh', mid: '48vh' }[word] || '35vh';
           if (word === 'title' && lineupTitle) lineupTitle.classList.add('bgf-sr');
         }
         // p = 0..1 over de eerste schermhoogte scrollen
