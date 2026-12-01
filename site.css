@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.css v1.39.0: alleen wat Webflow niet zelf kan. Bron: site.css in WEAREBORING/bontgenoten-festival. */
+/* Bontgenoten Festival site.css v1.40.0: alleen wat Webflow niet zelf kan. Bron: site.css in WEAREBORING/bontgenoten-festival. */
 
 /* Vloeiende root-fontgrootte: 1rem = 16px op het ontwerpformaat (1440 x 900) en daaronder. Groter alleen als het scherm
    zowel breder als hoger is, tot 18px; zo past een sectie ook op een breed maar laag scherm.
@@ -50,6 +50,9 @@ html.bgf-cursor-on, html.bgf-cursor-on * { cursor: none !important; }
 .nav_toggle[aria-expanded="true"] .nav_toggle-line:first-child { transform: translateY(0.25rem) rotate(45deg); }
 .nav_toggle[aria-expanded="true"] .nav_toggle-line:last-child { transform: translateY(-0.25rem) rotate(-45deg); }
 html.bgf-nav-open { overflow: hidden; }
+/* Links, logo en hamburger zonder blend (klant 2026-12-01): creme boven donker (data-bgf-nav-on-dark, site.js), anders zwart; open menu (zwart) creme */
+[data-bgf-nav]:not([data-bgf-nav-on-dark]) .nav_bar { color: var(--_theme---text--primary); }
+html.bgf-nav-open [data-bgf-nav] .nav_bar { color: var(--_theme---text--on-dark); }
 /* Tickets-knop in de nav: Creme boven de hero en footer (data-bgf-nav-dark), anders zwart (zoals de Black-variant) */
 [data-bgf-nav]:not([data-bgf-nav-on-dark]) .nav_actions .button_wrapper { border-color: var(--_theme---action--primary); }   /* variant Creme hover-rand: de lijnen zijn de achtergrond, de rand kleurt mee */
 [data-bgf-nav]:not([data-bgf-nav-on-dark]) .nav_actions .button_text { color: var(--_theme---action--contrast); text-shadow: 0 1em 0 var(--_theme---action--primary); }
@@ -111,6 +114,8 @@ html.bgf-nav-open { overflow: hidden; }
 /* de titel is sticky; overflow: hidden op .main-wrapper (Webflow) maakt daar een scrollcontainer van, clip knipt hetzelfde zonder dat */
 .main-wrapper:has([data-bgf-collage]) { overflow: clip; }
 
+/* TIJDELIJK ?trail (site.js): cursorspoor over de pagina, onder nav (998) en cursor; multiply laat zwarte tekst zwart */
+.bgf-trail { position: fixed; top: 0; left: 0; z-index: 997; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: multiply; }
 /* data-bgf-curve (Section - Marquee): de SVG met de tekst op de gebogen lijn ligt boven het verloop; site.js knipt de sectie tot de band */
 .bgf-curve { position: absolute; top: 0; left: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 
