@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.44.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.45.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -670,10 +670,10 @@
     var hex = function (h) { return [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255]; };
     // lo/hi: stuk van de reeks honey (0) - sunset (.25) - cayenne (.5) - flamingo (.75) - lagoon (1); l: kleur van de dunne rand; aa/ba/la: sterkte
     var P = {
-      flow: { lo: 0, hi: 0.95, l: '#0580CD', aa: 0.75, ba: 0.55, la: 0.35 },
-      glass: { lo: 0, hi: 0.95, l: '#0580CD', aa: 0.75, ba: 0.55, la: 0.35 },
-      warm: { lo: 0, hi: 0.75, l: '#0580CD', aa: 0.75, ba: 0.55, la: 0.35 },
-      cool: { lo: 0.72, hi: 1, l: '#FDAE04', aa: 0.7, ba: 0.55, la: 0.4 }
+      flow: { lo: 0, hi: 1, l: '#0580CD', aa: 0.95, ba: 0.7, la: 0.5 },
+      glass: { lo: 0, hi: 1, l: '#0580CD', aa: 0.95, ba: 0.7, la: 0.5 },
+      warm: { lo: 0, hi: 0.75, l: '#0580CD', aa: 0.95, ba: 0.7, la: 0.5 },
+      cool: { lo: 0.72, hi: 1, l: '#FDAE04', aa: 0.95, ba: 0.7, la: 0.5 }
     }[cremeMode];
     var gl, prog, glCanvas = document.createElement('canvas');
     try { gl = glCanvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true }); } catch (e) { gl = null; }
@@ -697,21 +697,23 @@
       '    float k = uv.x * uRes.y / uRes.x * uStrips, c = fract(k) - 0.5, id = floor(k);',
       '    uv.x += c * 0.22 + sin(id * 12.9898) * 0.05; uv.y += c * c * 0.08;',
       '  }',
-      '  vec2 p = mat2(0.8, -0.6, 0.6, 0.8) * uv * vec2(0.5, 1.1) * 0.75 / uScale;',
+      '  vec2 p = mat2(0.8, -0.6, 0.6, 0.8) * uv * vec2(0.5, 1.1) * 0.3 / uScale;',
       '  float t = uT;',
       '  vec2 q = vec2(fbm(p + vec2(0.0, t * 0.05)), fbm(p + vec2(5.2, 1.3) - t * 0.04));',
-      '  vec2 r = vec2(fbm(p + 1.6 * q + vec2(1.7, 9.2) + t * 0.035), fbm(p + 1.6 * q + vec2(8.3, 2.8) - t * 0.03));',
-      '  float f = fbm(p + 1.9 * r);',
-      '  float a = smoothstep(0.04, 0.3, f), b = smoothstep(-0.06, -0.3, f);',
-      '  float w = fwidth(f), l = exp(-pow((f - 0.03) / (w * 5.0 + 0.006), 2.0)), hl = exp(-pow((f - 0.19) / (w * 8.0 + 0.01), 2.0));',
-      '  float xa = abs(fract(f * 0.9 + q.x * 0.5 + t * 0.013) * 2.0 - 1.0), xb = abs(fract(f * 0.9 + q.y * 0.5 + 0.33 - t * 0.01) * 2.0 - 1.0);',
-      // over elkaar leggen als voorvermenigvuldigde kleur op transparant: waar geen kleur is laat de laag de eigen creme van het blok zien
+      '  vec2 r = vec2(fbm(p + 1.3 * q + vec2(1.7, 9.2) + t * 0.035), fbm(p + 1.3 * q + vec2(8.3, 2.8) - t * 0.03));',
+      '  float f = fbm(p + 1.5 * r);',
+      // zwiepen: een brede zachte baan langs de lijn f = 0 en een smallere ernaast; de kleur loopt langs de baan door de reeks
+      '  float w = fwidth(f);',
+      '  float a = exp(-pow(f / 0.03, 2.0)), b = exp(-pow((f - 0.075) / 0.017, 2.0));',
+      '  float l = exp(-pow((f - 0.038) / (w * 4.0 + 0.004), 2.0)), hl = exp(-pow((f + 0.008) / 0.01, 2.0));',
+      '  float xa = abs(fract(uv.x * 0.22 + q.x * 0.7 + t * 0.012) * 2.0 - 1.0), xb = abs(fract(uv.x * 0.22 + q.y * 0.7 + 0.45 - t * 0.01) * 2.0 - 1.0);',
+      // over elkaar als voorvermenigvuldigde kleur op transparant: buiten de banen blijft de eigen creme van het blok zichtbaar
       '  vec4 o = vec4(0.0); float k;',
       '  k = clamp(b * uAl.y * uStr, 0.0, 1.0); o = vec4(pal(mix(uLo, uHi, xb)) * k, k) + o * (1.0 - k);',
       '  k = clamp(a * uAl.x * uStr, 0.0, 1.0); o = vec4(pal(mix(uLo, uHi, xa)) * k, k) + o * (1.0 - k);',
       '  k = clamp(l * uAl.z * uStr, 0.0, 1.0); o = vec4(uL * k, k) + o * (1.0 - k);',
-      '  k = clamp(hl * a * 0.35, 0.0, 1.0); o = vec4(vec3(1.0, 0.98, 0.95) * k, k) + o * (1.0 - k);',
-      '  if (uStrips > 0.0){ float e = abs(fract(gl_FragCoord.x / uRes.x * uStrips) - 0.5); k = smoothstep(0.42, 0.5, e) * 0.06; o = vec4(vec3(1.0) * k, k) + o * (1.0 - k); }',   // zachte strookranden
+      '  k = clamp(hl * 0.22, 0.0, 1.0); o = vec4(vec3(1.0, 0.97, 0.92) * k, k) + o * (1.0 - k);',
+      '  if (uStrips > 0.0){ float e = abs(fract(gl_FragCoord.x / uRes.x * uStrips) - 0.5); k = smoothstep(0.42, 0.5, e) * 0.06 * o.a; o = vec4(vec3(1.0) * k, k) + o * (1.0 - k); }',   // zachte strookranden, alleen in de kleur
       '  gl_FragColor = o;',
       '}'
     ].join('\n');
