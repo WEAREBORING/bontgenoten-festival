@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.48.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.49.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -694,24 +694,24 @@
       '  k = clamp(hl * a * 0.25, 0.0, 1.0); o = vec4(vec3(1.0, 0.97, 0.92) * k, k) + o * (1.0 - k);',
       '  return o; }',
       'void main(){',
-      '  vec2 uv = gl_FragCoord.xy / uRes.y;',
+      '  vec2 uv = (gl_FragCoord.xy - vec2(0.0, uRes.y * 0.25)) / (uRes.y * 0.5);',   // het beeld is twee schermen hoog: het scherm is de middelste helft (y 0..1)
       '  if (uStrips > 0.0){',   // glasstroken: elke strook kijkt een stukje verschoven naar de zwiep, zoals cilinderglas
-      '    float k = uv.x * uRes.y / uRes.x * uStrips, c = fract(k) - 0.5, id = floor(k);',
+      '    float k = gl_FragCoord.x / uRes.x * uStrips, c = fract(k) - 0.5, id = floor(k);',
       '    uv.x += c * 0.22 + sin(id * 12.9898) * 0.05; uv.y += c * c * 0.08;',
       '  }',
-      '  float t = uT, asp = uRes.x / uRes.y; vec4 o;',
-      '  if (uLayout < 0.5){',   // één zwiep door het midden; boven- en onderrand van de canvas zacht, zodat hij nooit hard stopt op creme
-      '    vec2 c = mat2(0.95, -0.31, 0.31, 0.95) * (uv - vec2(asp * 0.5, 0.5)) / uScale;',
+      '  float t = uT, asp = uRes.x / (uRes.y * 0.5); vec4 o;',
+      '  if (uLayout < 0.5){',   // één zwiep door het midden van het scherm
+      '    float an = 0.32 + 0.22 * sin(t * 0.05), cs = cos(an), sn = sin(an);',   // de hoek draait langzaam heen en weer
+      '    vec2 c = mat2(cs, -sn, sn, cs) * (uv - vec2(asp * 0.5, 0.5 + 0.14 * sin(t * 0.07))) / uScale;',   // de hele zwiep zakt en stijgt
       '    float x = c.x + t * 0.04;',
-      '    float yc = 0.17 * sin(x * 2.1 + t * 0.22) + 0.07 * sin(x * 4.3 - t * 0.31) + 0.25 * n(vec2(x * 0.7, t * 0.05));',
+      '    float yc = 0.25 * sin(x * 2.1 + t * 0.22) + 0.08 * sin(x * 4.3 - t * 0.31) + 0.3 * n(vec2(x * 0.7, t * 0.05));',
       '    o = rib(c.y - yc, 0.085 + 0.04 * sin(x * 1.6 - t * 0.18), x, t, 0.0);',
-      '    float v = gl_FragCoord.y / uRes.y; o *= smoothstep(0.0, 0.15, v) * smoothstep(1.0, 0.85, v);',
       '  } else {',   // twee zwiepen in de hoeken (linksonder, rechtsboven) die om het tekstvlak uBox heen lopen (in schermhoogtes, y omhoog)
       '    vec2 q = vec2(1.0, 1.15), pa = uv, pb = vec2(asp, 1.0) - uv;',
-      '    float ra = length(uBox.xy * q) - 0.11, rb = length((vec2(asp, 1.0) - uBox.zw) * q) - 0.11;',
+      '    float ra = length(uBox.xy * q) - 0.14 - 0.09 * (0.5 + 0.5 * sin(t * 0.06)), rb = length((vec2(asp, 1.0) - uBox.zw) * q) - 0.14 - 0.09 * (0.5 + 0.5 * sin(t * 0.05 + 2.0));',   // zwellen in en uit, alleen van de titel af
       '    float aa = atan(pa.y, pa.x), ab = atan(pb.y, pb.x);',
-      '    float da = length(pa * q) - ra + 0.022 * sin(aa * 5.0 + t * 0.2) + 0.03 * n(vec2(aa * 1.5, t * 0.05));',
-      '    float db = length(pb * q) - rb + 0.022 * sin(ab * 5.0 - t * 0.17) + 0.03 * n(vec2(ab * 1.5 + 7.0, t * 0.05));',
+      '    float da = length(pa * q) - ra + 0.04 * sin(aa * 4.0 + t * 0.2) + 0.045 * n(vec2(aa * 1.5, t * 0.05)) + 0.04;',
+      '    float db = length(pb * q) - rb + 0.04 * sin(ab * 4.0 - t * 0.17) + 0.045 * n(vec2(ab * 1.5 + 7.0, t * 0.05)) + 0.04;',
       '    vec4 oa = rib(da, 0.05 + 0.015 * sin(aa * 2.0 + t * 0.1), aa * 1.2, t, 0.0), ob = rib(db, 0.05 + 0.015 * sin(ab * 2.0 - t * 0.1), ab * 1.2, t, 0.5);',
       '    o = ob + oa * (1.0 - ob.a);',
       '  }',
@@ -768,8 +768,8 @@
     var W = 0, H = 0;
     function size() {
       W = Math.max(2, Math.round(window.innerWidth * RES)); H = Math.max(2, Math.round(window.innerHeight * RES));
-      glCanvas.width = W; glCanvas.height = H; gl.viewport(0, 0, W, H); gl.uniform2f(uRes, W, H);
-      layers.forEach(function (l) { l.cv.width = W; l.cv.height = H; });
+      glCanvas.width = W; glCanvas.height = H * 2; gl.viewport(0, 0, W, H * 2); gl.uniform2f(uRes, W, H * 2);   // ruimte boven en onder de zwiep
+      layers.forEach(function (l) { l.cv.width = W; l.cv.height = H * 2; });
       dirty = true;
     }
     var visible = new Set(), dirty = true, lastDraw = -1e9, t0 = performance.now();
@@ -786,18 +786,19 @@
       if (dirty || (!still && now - lastDraw >= 33)) { lastDraw = now; dirty = false; fresh = true; }
       var T = still ? 12 : ((now - t0) / 1000 * SPEED + window.scrollY * 0.0003), vh = window.innerHeight;
       visible.forEach(function (l) {
-        // de kaart kan nog geschaald binnenkomen: de verschuiving in de eigen maat van de laag rekenen, anders blijft er een strook leeg
+        // de canvas is zo breed als de sectie en twee schermen hoog (leeg boven en onder de zwiep), dus alleen de sectie zelf knipt hem;
+        // de kaart kan nog geschaald binnenkomen: de verschuiving in de eigen maat van de laag rekenen
         var r = l.getBoundingClientRect(), sc = r.width / (l.offsetWidth || r.width) || 1;
         // P: vast op het scherm; leave: bij het wegscrollen sneller dan de tekst omhoog (parallax, weg voor de volgende sectie)
         var dy = r.top < 0 && l.leave ? -r.top * (1 - l.leave) : -r.top * l.P;
-        l.cv.style.transform = 'translate(' + Math.round(-r.left / sc) + 'px, ' + Math.round(dy / sc) + 'px)';   // hele pixels
+        l.cv.style.transform = 'translateY(' + Math.round(dy / sc) + 'px)';   // hele pixels
         if (!fresh) return;
         gl.uniform1f(uT, T);
         var b = l.around && inkRect(l.around);
         gl.uniform1f(uLayout, b ? 1 : 0);
         if (b) gl.uniform4f(uBox, b.left / vh, (vh - b.top - b.height) / vh, (b.left + b.width) / vh, (vh - b.top) / vh);   // schermhoogtes, y omhoog
         gl.drawArrays(gl.TRIANGLES, 0, 3);
-        l.ctx.clearRect(0, 0, W, H);
+        l.ctx.clearRect(0, 0, W, H * 2);
         l.ctx.drawImage(glCanvas, 0, 0);
       });
     })(t0);
