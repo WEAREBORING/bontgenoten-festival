@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.49.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.50.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -789,14 +789,17 @@
         // de canvas is zo breed als de sectie en twee schermen hoog (leeg boven en onder de zwiep), dus alleen de sectie zelf knipt hem;
         // de kaart kan nog geschaald binnenkomen: de verschuiving in de eigen maat van de laag rekenen
         var r = l.getBoundingClientRect(), sc = r.width / (l.offsetWidth || r.width) || 1;
-        // P: vast op het scherm; leave: bij het wegscrollen sneller dan de tekst omhoog (parallax, weg voor de volgende sectie)
-        var dy = r.top < 0 && l.leave ? -r.top * (1 - l.leave) : -r.top * l.P;
+        // binnenkomen (BORING 2026-12-01): de zwiep scrolt mee met de sectie en staat pas stil als de sectie boven aankomt, zoals de
+        // sticky titel; P: dan vast op het scherm; leave: bij het wegscrollen sneller dan de tekst omhoog (parallax, weg voor de volgende sectie)
+        var dy = r.top > 0 ? 0 : l.leave ? -r.top * (1 - l.leave) : -r.top * l.P;
         l.cv.style.transform = 'translateY(' + Math.round(dy / sc) + 'px)';   // hele pixels
         if (!fresh) return;
         gl.uniform1f(uT, T);
         var b = l.around && inkRect(l.around);
         gl.uniform1f(uLayout, b ? 1 : 0);
-        if (b) gl.uniform4f(uBox, b.left / vh, (vh - b.top - b.height) / vh, (b.left + b.width) / vh, (vh - b.top) / vh);   // schermhoogtes, y omhoog
+        // titelvlak ten opzichte van het scherm-deel van de canvas (dat scrolt bij binnenkomen mee met de sectie); schermhoogtes, y omhoog
+        var oy = r.top + dy * sc;
+        if (b) gl.uniform4f(uBox, b.left / vh, (vh - (b.top - oy) - b.height) / vh, (b.left + b.width) / vh, (vh - (b.top - oy)) / vh);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         l.ctx.clearRect(0, 0, W, H * 2);
         l.ctx.drawImage(glCanvas, 0, 0);
