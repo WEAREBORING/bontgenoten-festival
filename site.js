@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.42.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.43.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -649,6 +649,91 @@
     requestAnimationFrame(frame);
     cv.bgfTrail = { M: M, E: E, state: function () { return { pts: pts.length, on: on, head: head, host: host && host.className, playing: g && g.playing }; } };
   }).catch(function (e) { console.error('site.js:', e); });
+
+  /* TIJDELIJK, test (BORING 2026-12-01): ?creme=drift|follow|scroll|edge = rustig vloeiend verloop in de jubileumkleuren door de creme
+     achtergronden. Elk creme blok (eigen creme achtergrond, minstens half zo breed als het scherm, het buitenste) krijgt een laag achter
+     de inhoud (z-index -2, onder het cursorspoor) met een schermgroot veld zachte kleurvlekken; dat veld wordt per frame tegen de scroll
+     in gezet, dus het staat stil op het scherm en "lekt" door alle creme blokken, net als het spoor geknipt op hun randen. Vlekken =
+     radial-gradients die alleen met transform bewegen (goedkoop). Varianten:
+       drift: vier grote vlekken drijven heel langzaam rond
+       follow: als drift, en één vlek kruipt met veel vertraging naar de muis
+       scroll: scrollen roert: de vlekken verschuiven met de scroll (elk op eigen snelheid) en rekken mee met de vaart
+       edge: de kleur blijft aan de randen van het scherm en schuift daar langs; het midden blijft creme
+     Afstellen: &cremeOpacity=0.35 &cremeSpeed=1 &cremeSize=1 (schaal van de vlekken). Zonder reduced motion. */
+  var cremeMode = (location.search.match(/[?&]creme=(drift|follow|scroll|edge)\b/) || [])[1];
+  if (cremeMode && !reduce.matches) ready(function () {
+    var q = new URLSearchParams(location.search);
+    var opt = function (k, d) { var v = parseFloat(q.get(k)); return isNaN(v) ? d : v; };
+    var OPACITY = opt('cremeOpacity', cremeMode === 'edge' ? 0.45 : 0.35), SPEED = opt('cremeSpeed', 1), SIZE = opt('cremeSize', 1);
+    var CREME = 'rgb(244, 234, 225)';
+    // vlekken: kleur, rustpunt (vw/vh), uitslag (vw/vh), tempo, fase, maat (vmax)
+    var BLOBS = cremeMode === 'edge' ? [
+      { c: '#FDAE04', x: 0, y: 10, ax: 4, ay: 40, w: 0.05, p: 0, r: 55 }, { c: '#EC7CEE', x: 100, y: 80, ax: 4, ay: 40, w: 0.04, p: 2, r: 55 },
+      { c: '#0580CD', x: 70, y: 100, ax: 35, ay: 4, w: 0.045, p: 4, r: 50 }, { c: '#F57513', x: 30, y: 0, ax: 35, ay: 4, w: 0.035, p: 1, r: 50 }
+    ] : [
+      { c: '#FDAE04', x: 20, y: 25, ax: 18, ay: 14, w: 0.05, p: 0, r: 60 }, { c: '#EC7CEE', x: 80, y: 30, ax: 16, ay: 18, w: 0.04, p: 2, r: 55 },
+      { c: '#0580CD', x: 65, y: 80, ax: 20, ay: 12, w: 0.045, p: 4, r: 50 }, { c: '#F57513', x: 25, y: 75, ax: 14, ay: 16, w: 0.035, p: 1, r: 50 }
+    ];
+    var hosts = [], layers = [];
+    [].forEach.call(document.querySelectorAll('section, div, footer'), function (el) {
+      if (el.closest('[data-bgf-nav]') || getComputedStyle(el).backgroundColor !== CREME) return;
+      if (el.offsetWidth < window.innerWidth * 0.5 || el.offsetHeight < 150) return;
+      if (hosts.some(function (h) { return h.contains(el); })) return;   // alleen het buitenste creme blok
+      hosts.push(el);
+    });
+    hosts.forEach(function (host) {
+      if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      host.style.isolation = 'isolate';
+      var layer = document.createElement('div'), stage = document.createElement('div');
+      layer.className = 'bgf-creme'; layer.setAttribute('aria-hidden', 'true'); layer.style.opacity = OPACITY;
+      stage.className = 'bgf-creme-stage';
+      stage.blobs = BLOBS.map(function (b) {
+        var d = document.createElement('div');
+        d.className = 'bgf-creme-blob';
+        d.style.width = d.style.height = (b.r * SIZE) + 'vmax';
+        d.style.background = 'radial-gradient(closest-side, ' + b.c + ', transparent)';
+        stage.appendChild(d);
+        return d;
+      });
+      layer.appendChild(stage);
+      host.insertBefore(layer, host.firstChild);
+      layer.stage = stage;
+      layers.push(layer);
+    });
+    var visible = new Set();
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) visible.add(e.target); else visible.delete(e.target); }); });
+    layers.forEach(function (l) { io.observe(l); });
+    var mx = 50, my = 50, fx = 50, fy = 50, lastY = window.scrollY, vel = 0;
+    window.addEventListener('pointermove', function (e) { mx = e.clientX / window.innerWidth * 100; my = e.clientY / window.innerHeight * 100; }, { passive: true });
+    var t0 = performance.now(), prev = t0;
+    (function frame(now) {
+      requestAnimationFrame(frame);
+      if (!visible.size) { prev = now; return; }
+      var t = (now - t0) / 1000 * SPEED, dt = Math.min(0.05, (now - prev) / 1000);
+      prev = now;
+      var dy = window.scrollY - lastY;
+      lastY = window.scrollY;
+      vel += (dy / Math.max(dt, 0.001) - vel) * Math.min(1, dt * 4);   // scrollvaart (px/s), afgevlakt
+      var f = 1 - Math.pow(0.98, dt * 60);   // follow: veel vertraging
+      fx += (mx - fx) * f; fy += (my - fy) * f;
+      var vw = window.innerWidth / 100, vh = window.innerHeight / 100;
+      var pos = BLOBS.map(function (b, i) {
+        var x = b.x + b.ax * Math.sin(t * b.w * 6.283 + b.p), y = b.y + b.ay * Math.cos(t * b.w * 5.1 + b.p * 1.3), sx = 1, sy = 1;
+        if (cremeMode === 'follow' && i === 0) { x = fx; y = fy; }
+        if (cremeMode === 'scroll') {
+          y = ((y - window.scrollY / vh * (0.15 + i * 0.07)) % 140 + 140) % 140 - 20;   // elk op eigen snelheid, rondlopend
+          sy = 1 + Math.min(0.6, Math.abs(vel) / 4000); sx = 1 / Math.sqrt(sy);
+        }
+        var r = b.r * SIZE / 2;
+        return 'translate(' + (x * vw - r * Math.max(vw, vh)) + 'px, ' + (y * vh - r * Math.max(vw, vh)) + 'px) scale(' + sx + ', ' + sy + ')';
+      });
+      visible.forEach(function (layer) {
+        var rr = layer.getBoundingClientRect();
+        layer.stage.style.transform = 'translate(' + -rr.left + 'px, ' + -rr.top + 'px)';
+        layer.stage.blobs.forEach(function (d, i) { d.style.transform = pos[i]; });
+      });
+    })(t0);
+  });
 
   /* data-bgf-hero (Section - Hero): [data-bgf-hero-item] komen om de beurt omhoog in beeld na de paginaovergang, [data-bgf-hero-fade]
      faden in. Vanaf 992px met muis blijft de hero daarna staan (pin) terwijl de volgende secties eroverheen schuiven, en gaat
