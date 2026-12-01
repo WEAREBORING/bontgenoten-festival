@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.46.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.47.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -653,10 +653,9 @@
   /* TIJDELIJK, test (BORING 2026-12-01): ?creme=flow|glass|warm|cool = een stevige creme basis met één geanimeerde zwiep van het
      jubileumverloop eroverheen, die van kleur wisselt terwijl hij beweegt (zoals het cursorspoor door de kleuren ging). De zwiep is
      een zachte baan langs een golvende lijn die langzaam zwaait en opzij schuift, dikker en dunner wordt, met een dunne rand in de
-     tegenkleur en een lichte glans. Eén kleine WebGL-shader (op ~1/3 van de schermmaat, zacht opgeschaald) tekent hem; elk creme blok
-     (eigen creme achtergrond, minstens half zo breed als het scherm, het buitenste) krijgt een laag achter de inhoud (z-index -2) met
-     een schermgrote 2D-canvas waar het beeld in gekopieerd wordt, per frame tegen de scroll in gezet: de zwiep staat stil op het scherm
-     en loopt door alle creme blokken, geknipt op hun randen. Scrollen duwt hem een beetje mee. Reduced motion: één stilstaand beeld.
+     tegenkleur en een lichte glans. Eén kleine WebGL-shader (op ~1/3 van de schermmaat, zacht opgeschaald) tekent hem; alleen de sticky creme
+     secties (galerij, quote; zie CONF) krijgen een laag achter de inhoud (z-index -2) met een schermgrote 2D-canvas waar het beeld in
+     gekopieerd wordt, per sectie meer of minder vast op het scherm; scrollen duwt de stroming een beetje mee. Reduced motion: één stilstaand beeld.
        flow: de hele jubileumreeks (honey, sunset, cayenne, flamingo, lagoon)
        glass: als flow, gezien door verticale glasstroken zoals het merk ("verloop door glas", de hero)
        warm: honey tot flamingo
@@ -721,15 +720,14 @@
     gl.uniform1f(U('uScale'), SCALE); gl.uniform1f(U('uStr'), STRENGTH);
     gl.uniform1f(U('uStrips'), cremeMode === 'glass' ? opt('cremeStrips', 9) : 0);
     var uRes = U('uRes'), uT = U('uT');
-    // creme blokken
-    var CREME = 'rgb(244, 234, 225)', hosts = [], layers = [];
-    [].forEach.call(document.querySelectorAll('section, div, footer'), function (el) {
-      if (el.closest('[data-bgf-nav]') || getComputedStyle(el).backgroundColor !== CREME) return;
-      if (el.offsetWidth < window.innerWidth * 0.5 || el.offsetHeight < 150) return;
-      if (hosts.some(function (h) { return h.contains(el); })) return;   // alleen het buitenste creme blok
-      hosts.push(el);
-    });
-    hosts.forEach(function (host) {
+    // alleen de sticky creme secties (BORING 2026-12-01). P: hoe vast de zwiep op het scherm staat (1 = vast, 0 = scrolt mee met de
+    // sectie): de galerij houdt hem vast zoals zijn sticky titel, maar niet achter de titel (die is zelf het verloop); de quote staat
+    // vast zolang hij gepind is en scrolt daarna mee weg, trager dan de tekst (parallax)
+    var CONF = [{ sel: '.gallery_section', P: 1, avoid: '.gallery_title' }, { sel: '.quote_section', P: 0.3 }];
+    var layers = [];
+    CONF.forEach(function (c) {
+      var host = document.querySelector(c.sel);
+      if (!host) return;
       if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
       host.style.isolation = 'isolate';
       var layer = document.createElement('div'), cv = document.createElement('canvas');
@@ -737,14 +735,26 @@
       cv.className = 'bgf-creme-canvas';
       layer.appendChild(cv);
       host.insertBefore(layer, host.firstChild);
-      layer.cv = cv; layer.ctx = cv.getContext('2d');
+      layer.cv = cv; layer.ctx = cv.getContext('2d'); layer.P = c.P; layer.avoid = c.avoid && host.querySelector(c.avoid);
       layers.push(layer);
     });
+    // het vlak van de tekst zelf (niet de schermbrede regels): de tekstknopen in het element
+    function inkRect(el) {
+      var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), range = document.createRange(), x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, nd;
+      while ((nd = w.nextNode())) {
+        if (!nd.nodeValue.trim()) continue;
+        range.selectNodeContents(nd);
+        var b = range.getBoundingClientRect();
+        if (!b.width) continue;
+        x0 = Math.min(x0, b.left); y0 = Math.min(y0, b.top); x1 = Math.max(x1, b.right); y1 = Math.max(y1, b.bottom);
+      }
+      return x1 > x0 ? { left: x0, top: y0, width: x1 - x0, height: y1 - y0 } : null;
+    }
     var W = 0, H = 0;
     function size() {
       W = Math.max(2, Math.round(window.innerWidth * RES)); H = Math.max(2, Math.round(window.innerHeight * RES));
       glCanvas.width = W; glCanvas.height = H; gl.viewport(0, 0, W, H); gl.uniform2f(uRes, W, H);
-      layers.forEach(function (l) { l.cv.width = W; l.cv.height = H; l.drawn = false; });
+      layers.forEach(function (l) { l.cv.width = W; l.cv.height = H; });
       dirty = true;
     }
     var visible = new Set(), dirty = true, lastDraw = -1e9, t0 = performance.now();
@@ -756,18 +766,28 @@
     (function frame(now) {
       requestAnimationFrame(frame);
       if (!visible.size) return;
-      // stromen: max ~30 beelden per seconde (het veld beweegt traag); scrollen duwt de stroming mee
+      // stromen: max ~30 beelden per seconde (de zwiep beweegt traag); scrollen duwt hem een beetje mee
+      var fresh = false;
       if (dirty || (!still && now - lastDraw >= 33)) {
-        lastDraw = now; dirty = false;
+        lastDraw = now; dirty = false; fresh = true;
         gl.uniform1f(uT, still ? 12 : ((now - t0) / 1000 * SPEED + window.scrollY * 0.0006));
         gl.drawArrays(gl.TRIANGLES, 0, 3);
-        visible.forEach(function (l) { l.ctx.clearRect(0, 0, W, H); l.ctx.drawImage(glCanvas, 0, 0); l.drawn = true; });
       }
-      // elk frame: de canvas tegen de scroll in, zodat het veld stil op het scherm staat
       visible.forEach(function (l) {
-        if (!l.drawn) { l.ctx.clearRect(0, 0, W, H); l.ctx.drawImage(glCanvas, 0, 0); l.drawn = true; }
-        var r = l.getBoundingClientRect();
-        l.cv.style.transform = 'translate(' + Math.round(-r.left) + 'px, ' + Math.round(-r.top) + 'px)';   // hele pixels: aangrenzende blokken schalen het beeld gelijk op, geen naad
+        var r = l.getBoundingClientRect(), tx = Math.round(-r.left), ty = Math.round(-r.top * l.P);   // hele pixels
+        l.cv.style.transform = 'translate(' + tx + 'px, ' + ty + 'px)';
+        if (!fresh && !l.avoid) return;
+        l.ctx.clearRect(0, 0, W, H);
+        l.ctx.drawImage(glCanvas, 0, 0);
+        var b = l.avoid && inkRect(l.avoid);
+        if (!b) return;
+        // zacht gat rond de tekst: alleen de schaduw van een rechthoek buiten beeld (schaduw = zachte rand, ook in Safari)
+        var k = W / window.innerWidth, ox = r.left + tx, oy = r.top + ty, pad = 30, c = l.ctx;
+        c.save();
+        c.globalCompositeOperation = 'destination-out';
+        c.shadowColor = '#000'; c.shadowBlur = 60 * k; c.shadowOffsetX = 10000;
+        c.fillRect((b.left - pad - ox) * k - 10000, (b.top - pad - oy) * k, (b.width + 2 * pad) * k, (b.height + 2 * pad) * k);
+        c.restore();
       });
     })(t0);
   });
