@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.52.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.53.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -359,9 +359,11 @@
     { x: 1010, y: 60, w: 300, s: 1 }, { x: 110, y: 380, w: 460, l: 1, s: 0.6 }, { x: 740, y: 740, w: 300, s: 1.3 },
     { x: 200, y: 1110, w: 300, s: 1 }, { x: 900, y: 1420, w: 460, l: 1, s: 0.6 }, { x: 520, y: 1720, w: 300, s: 1.3 }
   ] };
-  var COLLAGE_PHONE = { w: 390, h: 1400, spots: [
-    { x: 236, y: 40, w: 170, s: 1 }, { x: -64, y: 250, w: 240, l: 1, s: 0.6 }, { x: 200, y: 470, w: 150, s: 1.3 }, { x: 24, y: 640, w: 150, s: 1 },
-    { x: 210, y: 820, w: 240, l: 1, s: 0.6 }, { x: -40, y: 1010, w: 160, s: 1.3 }, { x: 170, y: 1180, w: 170, s: 1 }
+  // telefoons (BORING 2026-12-02: "niet zo mooi als desktop", foto's liepen over elkaar): dezelfde opzet als desktop, 6 per blok, om en om
+  // links/rechts met veel lucht ertussen, zodat ook de parallax (0.6/1/1.3) ze niet over elkaar schuift
+  var COLLAGE_PHONE = { w: 390, h: 2100, spots: [
+    { x: 196, y: 40, w: 170, s: 1 }, { x: 24, y: 400, w: 250, l: 1, s: 0.6 }, { x: 176, y: 720, w: 170, s: 1.3 },
+    { x: 34, y: 1080, w: 170, s: 1 }, { x: 116, y: 1440, w: 250, l: 1, s: 0.6 }, { x: 110, y: 1760, w: 170, s: 1.3 }
   ] };
   each('[data-bgf-collage]', function (list) {
     var wide = window.matchMedia('(min-width: 992px)'), lastWidth = 0;
@@ -451,7 +453,10 @@
     canvas.className = 'bgf-gradient';
     canvas.setAttribute('aria-hidden', 'true');
     canvas.addEventListener('bgf:rendered', function () { canvas.setAttribute('data-bgf-ready', ''); if (onReady) onReady(); }, { once: true });
-    var g = window.BGFGradient.create(canvas, { preset: preset, maxDpr: opts.maxDpr || 2, below: opts.below || null });
+    // staand canvas (telefoon): de tekst vult de breedte min 16px per kant, anders past ODB hem op de hoogte en valt hij buiten beeld (BORING 2026-12-02)
+    var fitWidth = canvas.clientWidth < canvas.clientHeight;
+    var g = window.BGFGradient.create(canvas, { preset: preset, maxDpr: opts.maxDpr || 2, below: opts.below || null,
+      margin: fitWidth ? 16 : null, belowMargin: fitWidth ? 16 : 48 });
     el.bgfGradient = g;
     if (opts.pointer === false) g.setState({ pointerStrips: false, lens: false });
     else {
@@ -461,8 +466,36 @@
       });
       el.addEventListener('pointerleave', function () { g.setPointer(null); });
     }
-    new IntersectionObserver(function (entries) { if (entries[0].isIntersecting) g.play(); else g.pause(); }).observe(el);
+    // tekent zolang een van de bekeken elementen (standaard el) in beeld is
+    var seen = [];
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { var i = seen.indexOf(e.target); if (e.isIntersecting && i < 0) seen.push(e.target); else if (!e.isIntersecting && i >= 0) seen.splice(i, 1); });
+      if (seen.length) g.play(); else g.pause();
+    });
+    (opts.watch || [el]).forEach(function (w) { io.observe(w); });
     return g;
+  }
+  /* Waar de hero niet vastgepind is (telefoon, tablet, touch; de glas-still achter de line-up is dan zichtbaar) staat het hero-verloop
+     vast op het scherm achter hero én line-up: één canvas, dus geen naad tussen de twee, geknipt tot die twee secties (de galerij komt er
+     gewoon overheen). Bij het scrollen schuift in het glas de 10 weg en komt LINE-UP in beeld, zoals bij de vastgepinde hero (BORING 2026-12-02). */
+  function lineupBehindHero() {
+    var still = lineupSection && lineupSection.querySelector('[data-bgf-lineup-backdrop]');
+    return !!still && getComputedStyle(still).display !== 'none';
+  }
+  function heroBehindLineup(hero, canvas) {
+    var still = lineupSection.querySelector('[data-bgf-lineup-backdrop]'), last = '';
+    still.setAttribute('data-bgf-covered', '');
+    // de still van de line-up ligt boven de hero-laag; weg zodra het verloop tekent
+    canvas.addEventListener('bgf:rendered', function () { still.style.visibility = 'hidden'; }, { once: true });
+    function update() {
+      var top = hero.getBoundingClientRect().top, bottom = lineupSection.getBoundingClientRect().bottom, h = canvas.offsetHeight;
+      var clip = 'inset(' + Math.max(0, Math.round(top)) + 'px 0 ' + Math.max(0, Math.round(h - bottom)) + 'px)';
+      if (clip !== last) hero.style.setProperty('--bgf-clip', last = clip);
+      if (hero.bgfGradient) hero.bgfGradient.setScroll(Math.round(Math.min(1, Math.max(0, -top / hero.offsetHeight)) * 100) / 100);
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    update();
   }
   if (liveGradient) load(gradientSrc).then(function () {
     each('[data-bgf-gradient]', function (el) {
@@ -475,14 +508,18 @@
       var band = el.clientWidth > el.clientHeight * 3;
       if (band) canvas.setAttribute('data-bgf-crop', '');
       // de hero krijgt LINE-UP een scherm lager in het glas zodra er een line-up-sectie op de pagina staat (zie data-bgf-hero)
-      var hero = el.hasAttribute('data-bgf-hero'), mouse = finePointer.matches;
+      var hero = el.hasAttribute('data-bgf-hero'), mouse = finePointer.matches, lineup = hero && lineupBehindHero();
+      if (lineup) canvas.setAttribute('data-bgf-fixed', '');   // vóór de start: de engine meet de canvas (schermgroot)
       startGradient(el, canvas, el.getAttribute('data-bgf-gradient') || 'bgf-hero', null,
-        { maxDpr: band ? 1 : hero ? (mouse ? 2 : 1.5) : mouse ? 1.5 : 1, pointer: !band && mouse, below: hero && document.querySelector('[data-bgf-lineup]') ? 'LINE-UP' : null });
+        { maxDpr: band ? 1 : hero ? (mouse ? 2 : 1.5) : mouse ? 1.5 : 1, pointer: !band && mouse, below: hero && lineupSection ? 'LINE-UP' : null,
+          watch: lineup ? [el, lineupSection] : null });
+      if (lineup) heroBehindLineup(el, canvas);
     });
-    // achter de line-up: waar de hero niet vastgepind is (telefoon, tablet, touch) staat de glas-still; die wordt ook live (BORING 2026-11-30)
+    // achter de line-up: waar de hero niet vastgepind is (telefoon, tablet, touch) staat de glas-still; die wordt ook live (BORING 2026-11-30),
+    // behalve als het hero-verloop er al achter staat (heroBehindLineup)
     // shortcut: gemeten bij het laden; wie met muis over 992px heen schaalt, moet herladen
     each('[data-bgf-lineup-backdrop]', function (img) {
-      if (getComputedStyle(img).display === 'none') return;
+      if (getComputedStyle(img).display === 'none' || img.hasAttribute('data-bgf-covered')) return;
       var canvas = document.createElement('canvas');
       img.parentNode.insertBefore(canvas, img.nextSibling);
       startGradient(img.parentNode, canvas, 'bgf-glass', null, { pointer: false, maxDpr: 1 });
@@ -1134,14 +1171,16 @@
       // verdere kaarten dicht ertegenaan geschoven (klant 2026-12-01: iets meer lucht, 430/150 -> 470/205, verder dezelfde vorm).
       // BORING 2026-12-01: de kaarten naast het midden kleiner (sc: 80% voor de buren, verder tot ~70%), zelfde plekken: meer lucht en
       // meer nadruk op de middelste. d = gebroken plek (0 = midden, -1 links, 1 rechts), in baan-px van 1440 x 680 ----
+      // telefoons (BORING 2026-12-02): de buren dichterbij (gap), zodat ze aan beide kanten in beeld piepen en je ziet dat het een slider is
       var P = 2400;   // CSS-perspectief (ook in site.css)
+      var gap = 470;
       var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
       function at(d) {
         var a = Math.abs(d), s = d < 0 ? -1 : 1, near = clamp(a, 0, 1), far = Math.max(0, a - 1);
-        return { tx: s * (near * 470 + far * 205), tz: -near * 260 - far * 40, ry: -s * near * 62, sc: 1 - near * 0.2 - Math.min(far, 2) * 0.05,
+        return { tx: s * (near * gap + far * 205), tz: -near * 260 - far * 40, ry: -s * near * 62, sc: 1 - near * 0.2 - Math.min(far, 2) * 0.05,
           opacity: clamp(4.3 - a, 0, 1), dim: clamp(near * 0.25 + far * 0.12, 0, 0.7) };
       }
-      var s1 = at(1), stepTrack = s1.tx * P / (P - s1.tz);   // baan-px van het midden tot plek 1 (sleepafstand per kaart)
+      var stepTrack = 0;   // baan-px van het midden tot plek 1 (sleepafstand per kaart), in fit()
 
       // ---- ring: de kaarten van de gekozen dag, herhaald tot minstens 10 (kopieën zijn verborgen voor schermlezers) ----
       var ring = [], cards = [], pos = 0, lastPos = NaN, active = -1, tween = null, target = 0, settled = true, k = 1;
@@ -1228,12 +1267,24 @@
         if (nameTl) nameTl.kill();
         nameTl = gsap.to(info, { opacity: 0, y: reduce.matches ? 0 : 8, duration: 0.2, ease: 'power2.in' });
       }
+      // een woord dat niet in het blok past (Broederliefde op een telefoon) maakt de naam kleiner; anders brak hij midden in het woord (BORING 2026-12-02)
+      function fitName(name) {
+        infoName.style.fontSize = '';
+        var cs = getComputedStyle(infoBox), room = parseFloat(info.style.maxWidth) - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2;
+        var probe = document.createElement('span');
+        probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+        infoName.appendChild(probe);
+        var widest = Math.max.apply(null, name.split(/\s+/).map(function (w) { probe.textContent = w; return probe.offsetWidth; }));
+        probe.remove();
+        if (room > 0 && widest > room) infoName.style.fontSize = (parseFloat(getComputedStyle(infoName).fontSize) * room / widest) + 'px';
+      }
       function nameIn(at) {
         var n = cards.length, p = at === undefined ? Math.round(pos) : at, a = ring[((p % n) + n) % n];
         if (shown === a && gsap.getProperty(info, 'opacity') === 1) return;
         shown = a;
         if (split) { split.revert(); split = null; }
         infoName.textContent = a.name; infoTag.textContent = a.tag ? '(' + a.tag + ')' : '';
+        fitName(a.name);
         if (nameTl) nameTl.kill();
         if (reduce.matches) { nameTl = gsap.fromTo(info, { opacity: 0 }, { opacity: 1, y: 0, duration: 0.3 }); return; }
         split = window.SplitText.create(infoName, { type: 'words,chars', mask: 'chars' });   // words: een lange naam breekt tussen woorden, niet midden in een woord
@@ -1343,9 +1394,12 @@
 
       // schaal: 1:1 op 1440, breder = de Figma-baan over de hele breedte; telefoons houden de middelste kaart op schermbreedte - 90
       function fit() {
-        var vw = document.documentElement.clientWidth, p = cur();
-        k = vw > 1440 ? vw / 1440 : Math.max(vw / 1440, Math.min(1, (vw - 90) / 480));
+        var vw = document.documentElement.clientWidth, p = stepTrack ? cur() : 0;
+        var phone = vw < 768;
+        k = vw > 1440 ? vw / 1440 : Math.max(vw / 1440, Math.min(1, (vw - (phone ? 120 : 90)) / 480));
         if (!(k > 0)) k = 1;   // verborgen frame zonder breedte: geen deling door 0
+        gap = phone ? 400 : 470;
+        var s1 = at(1); stepTrack = s1.tx * P / (P - s1.tz);
         section.style.setProperty('--k', k);
         if (info) info.style.maxWidth = (vw / 2 + 216 * k - 16) + 'px';   // het blok begint 216 baan-px links van het midden
         setPos(p); render(true); movePill(false);
