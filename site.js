@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.54.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.55.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -458,7 +458,7 @@
      (standaard bgf-hero: stilstaande 10, stroken volgen de muis, lens rond de cursor). Zonder reduced motion en met WebGL2, anders blijft
      de afbeelding (de still) staan. Op touch (BORING 2026-11-30) zonder muisvolgen en met minder pixels (accu, warmte). De canvas komt over de afbeelding en faded in na het eerste beeld; buiten beeld
      staat hij stil. el.bgfGradient = de engine, voor data-bgf-hero. */
-  // glasstroken per schermbreedte: 7, op telefoons 5 (BORING 2026-12-02: rustiger op een smal scherm); bij het laden gekozen
+  // glasstroken per schermbreedte: 7 (preset 7-8), op telefoons vast 5 (BORING 2026-12-02: rustiger op een smal scherm); bij het laden gekozen
   var STRIPS = window.matchMedia('(max-width: 767px)').matches ? 5 : 7;
   function hasWebgl2() { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } }
   var liveGradient = gradientSrc && !reduce.matches &&
@@ -474,7 +474,9 @@
     var g = window.BGFGradient.create(canvas, { preset: preset, maxDpr: opts.maxDpr || 2, below: opts.below || null,
       margin: fitWidth ? 16 : null, belowMargin: fitWidth ? 16 : 48 });
     el.bgfGradient = g;
-    if (STRIPS < 7) g.setState({ stripsMin: STRIPS, stripsMax: STRIPS + 1 });
+    // telefoon: vast 5 (BORING: niet 5-6), desktop/tablet ongewijzigd 7-8. De engine centreert de stroken op het midden; bij een oneven
+    // aantal valt daar een rand en staan er halve stroken aan beide kanten (je ziet er 6): een halve strook opschuiven zet de randen op de schermranden
+    if (STRIPS < 7) { g.setState({ stripsMin: STRIPS, stripsMax: STRIPS }); g.setStripShift(STRIPS % 2 ? 0.5 : 0); }
     if (opts.pointer === false) g.setState({ pointerStrips: false, lens: false });
     else {
       el.addEventListener('pointermove', function (e) {
@@ -585,7 +587,7 @@
         t.setAttribute('font-weight', cs.fontWeight);
         t.setAttribute('letter-spacing', cs.letterSpacing === 'normal' ? '0' : cs.letterSpacing);
         var strips = Math.max(2, Math.round(STRIPS * c.width / window.innerWidth));
-        g.setState({ stripsMin: strips, stripsMax: strips + 1 });
+        g.setState({ stripsMin: strips, stripsMax: STRIPS < 7 ? strips : strips + 1 });
       };
       document.fonts.ready.then(fit);
       document.fonts.addEventListener('loadingdone', fit);   // een lettertype dat later binnenkomt verschuift de basislijn
