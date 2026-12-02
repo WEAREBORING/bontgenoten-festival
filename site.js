@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.53.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.54.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -361,10 +361,16 @@
   ] };
   // telefoons (BORING 2026-12-02: "niet zo mooi als desktop", foto's liepen over elkaar): dezelfde opzet als desktop, 6 per blok, om en om
   // links/rechts met veel lucht ertussen, zodat ook de parallax (0.6/1/1.3) ze niet over elkaar schuift
-  var COLLAGE_PHONE = { w: 390, h: 2100, spots: [
-    { x: 196, y: 40, w: 170, s: 1 }, { x: 24, y: 400, w: 250, l: 1, s: 0.6 }, { x: 176, y: 720, w: 170, s: 1.3 },
-    { x: 34, y: 1080, w: 170, s: 1 }, { x: 116, y: 1440, w: 250, l: 1, s: 0.6 }, { x: 110, y: 1760, w: 170, s: 1.3 }
+  // BORING 2026-12-02: op telefoons onder elkaar met steeds dezelfde ruimte (gap) ertussen, y volgt uit de vorige foto; de parallax daar
+  // per foto en zwakker (PHONE_PARALLAX), zodat buren elkaar nooit raken
+  var COLLAGE_PHONE = { w: 390, gap: 90, top: 40, spots: [
+    { x: 196, w: 170, s: 1 }, { x: 24, w: 250, l: 1, s: 0.6 }, { x: 176, w: 170, s: 1.3 },
+    { x: 34, w: 170, s: 1 }, { x: 116, w: 250, l: 1, s: 0.6 }, { x: 110, w: 170, s: 1.3 }
   ] };
+  // telefoon/tablet (onder 992px, bij het laden): parallax per foto rond zijn eigen plek, vaste afstand van 50px per snelheidsverschil
+  // (max ~20px verschuiving, de galerij heeft 650 op desktop); shortcut: bij het laden gekozen; wie over 992px heen schaalt, moet herladen
+  var PHONE_PARALLAX = !window.matchMedia('(min-width: 992px)').matches ? 50 : 0;
+  function parallaxDistance(host) { return PHONE_PARALLAX || num(host, 'data-bgf-parallax', 250); }
   each('[data-bgf-collage]', function (list) {
     var wide = window.matchMedia('(min-width: 992px)'), lastWidth = 0;
     var section = list.closest('section'), after = section && section.nextElementSibling, LEAD = 0.45;   // afgesteld (BORING 2026-11-30: iets later): de snelle foto's (parallax) staan dan net onder de bovenrand
@@ -376,14 +382,19 @@
       // het slot van Webflow zet de foto's in een kale <div> (site.css: display contents)
       var root = list.children.length === 1 && !list.children[0].className ? list.children[0] : list;
       var items = [].slice.call(root.children), k = list.clientWidth / P.w, bottom = 0, spread = 0, lift = 0;
-      var host = list.closest('[data-bgf-parallax]'), distance = host && !reduce.matches ? num(host, 'data-bgf-parallax', 250) : 0;
+      var host = list.closest('[data-bgf-parallax]'), distance = host && !reduce.matches ? parallaxDistance(host) : 0, next = P.top;
       // ruimte boven: een trage foto begint (1 - s) × distance boven zijn plek; staat hij hoog in het eerste blok, dan zakt alles zoveel
       // dat de bovenkant van de kaart hem niet afknipt (BORING 2026-11-27, sterkere parallax)
       var n = P.spots.length;
-      items.forEach(function (el, i) { var p = P.spots[i % n]; if (i < n) lift = Math.max(lift, (1 - p.s) * distance - p.y * k); });
+      var ys = items.map(function (el, i) {   // telefoon (gap): elke foto gap onder de vorige
+        var p = P.spots[i % n], h = p.l ? p.w * 2 / 3 : p.w * 4 / 3, y = P.gap ? next : Math.floor(i / n) * P.h + p.y;
+        next = y + h + P.gap;
+        if (i < n) lift = Math.max(lift, (1 - p.s) * distance - y * k);
+        return y;
+      });
       items.forEach(function (el, i) {
         var p = P.spots[i % n], block = Math.floor(i / n), h = p.l ? p.w * 2 / 3 : p.w * 4 / 3;
-        var x = block % 2 ? P.w - p.x - p.w : p.x, y = block * P.h + p.y;   // elk tweede blok gespiegeld
+        var x = block % 2 ? P.w - p.x - p.w : p.x, y = ys[i];   // elk tweede blok gespiegeld
         el.style.left = (x / P.w * 100) + '%';
         el.style.top = (y * k + lift) + 'px';
         el.style.width = (p.w / P.w * 100) + '%';
@@ -431,11 +442,14 @@
      zonder reduced motion. */
   if (document.querySelector('[data-bgf-parallax]') && !reduce.matches) withGsap(function (gsap) {
     each('[data-bgf-parallax]', function (wrap) {
-      var distance = num(wrap, 'data-bgf-parallax', 250);
+      var distance = parallaxDistance(wrap);
       wrap.querySelectorAll('[data-bgf-speed]').forEach(function (el) {
         var shift = ((parseFloat(el.getAttribute('data-bgf-speed')) || 1) - 1) * distance;
+        // telefoon: per foto over zijn eigen doorgang (midden in beeld = op zijn plek); offsetTop, want de y van deze tween telt niet mee
+        var range = PHONE_PARALLAX ? { start: function () { return docTop(el) - window.innerHeight; }, end: function () { return docTop(el) + el.offsetHeight; } }
+          : { trigger: wrap, start: 'top bottom', end: 'bottom top' };
         gsap.fromTo(el, { y: shift }, { y: -shift, ease: 'none',
-          scrollTrigger: { trigger: wrap, start: 'top bottom', end: 'bottom top', scrub: true } });
+          scrollTrigger: Object.assign(range, { scrub: true, invalidateOnRefresh: true }) });
       });
     });
   }, ['ScrollTrigger']);
@@ -444,6 +458,8 @@
      (standaard bgf-hero: stilstaande 10, stroken volgen de muis, lens rond de cursor). Zonder reduced motion en met WebGL2, anders blijft
      de afbeelding (de still) staan. Op touch (BORING 2026-11-30) zonder muisvolgen en met minder pixels (accu, warmte). De canvas komt over de afbeelding en faded in na het eerste beeld; buiten beeld
      staat hij stil. el.bgfGradient = de engine, voor data-bgf-hero. */
+  // glasstroken per schermbreedte: 7, op telefoons 5 (BORING 2026-12-02: rustiger op een smal scherm); bij het laden gekozen
+  var STRIPS = window.matchMedia('(max-width: 767px)').matches ? 5 : 7;
   function hasWebgl2() { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } }
   var liveGradient = gradientSrc && !reduce.matches &&
     document.querySelector('[data-bgf-gradient], [data-bgf-gradient-text]') && hasWebgl2();
@@ -458,6 +474,7 @@
     var g = window.BGFGradient.create(canvas, { preset: preset, maxDpr: opts.maxDpr || 2, below: opts.below || null,
       margin: fitWidth ? 16 : null, belowMargin: fitWidth ? 16 : 48 });
     el.bgfGradient = g;
+    if (STRIPS < 7) g.setState({ stripsMin: STRIPS, stripsMax: STRIPS + 1 });
     if (opts.pointer === false) g.setState({ pointerStrips: false, lens: false });
     else {
       el.addEventListener('pointermove', function (e) {
@@ -514,6 +531,14 @@
         { maxDpr: band ? 1 : hero ? (mouse ? 2 : 1.5) : mouse ? 1.5 : 1, pointer: !band && mouse, below: hero && lineupSection ? 'LINE-UP' : null,
           watch: lineup ? [el, lineupSection] : null });
       if (lineup) heroBehindLineup(el, canvas);
+      // [data-bgf-gradient-focus] (footer: het CTA-blok): de 10 staat midden achter dat blok in plaats van midden in de hele sectie (BORING 2026-12-02)
+      var focus = el.querySelector('[data-bgf-gradient-focus]'), focusW = 0;
+      var aim = function () {
+        if (window.innerWidth === focusW) return;   // iOS: resize bij elke adresbalk, de bron opnieuw bouwen is duur
+        focusW = window.innerWidth;
+        el.bgfGradient.setState({ posY: (docTop(focus) - docTop(el) + focus.offsetHeight / 2) / el.offsetHeight - 0.5 });
+      };
+      if (focus) { aim(); window.addEventListener('resize', aim); }
     });
     // achter de line-up: waar de hero niet vastgepind is (telefoon, tablet, touch) staat de glas-still; die wordt ook live (BORING 2026-11-30),
     // behalve als het hero-verloop er al achter staat (heroBehindLineup)
@@ -559,7 +584,7 @@
         t.setAttribute('font-size', cs.fontSize);
         t.setAttribute('font-weight', cs.fontWeight);
         t.setAttribute('letter-spacing', cs.letterSpacing === 'normal' ? '0' : cs.letterSpacing);
-        var strips = Math.max(2, Math.round(7 * c.width / window.innerWidth));
+        var strips = Math.max(2, Math.round(STRIPS * c.width / window.innerWidth));
         g.setState({ stripsMin: strips, stripsMax: strips + 1 });
       };
       document.fonts.ready.then(fit);
