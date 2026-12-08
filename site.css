@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.css v1.58.0: alleen wat Webflow niet zelf kan. Bron: site.css in WEAREBORING/bontgenoten-festival. */
+/* Bontgenoten Festival site.css v1.58.1: alleen wat Webflow niet zelf kan. Bron: site.css in WEAREBORING/bontgenoten-festival. */
 
 /* Vloeiende root-fontgrootte: 1rem = 16px op het ontwerpformaat (1440 x 900) en daaronder. Groter alleen als het scherm
    zowel breder als hoger is, tot 18px; zo past een sectie ook op een breed maar laag scherm.
@@ -54,6 +54,9 @@ html.bgf-nav-open { overflow: hidden; }
 [data-bgf-nav]:not([data-bgf-nav-on-dark]) .nav_bar { color: var(--_theme---text--primary); }
 html.bgf-nav-open [data-bgf-nav] .nav_bar { color: var(--_theme---text--primary); }
 /* Navlogo (site.js data-bgf-logo-short): paden 1-7 zijn BGF, 8-13 het 10-zegel. Zonder 10 schuift BGF naar het midden (29 van 169 eenheden) */
+/* het zegel schuift bij het in- en uitfaden iets buiten de viewBox; Webflow's svg:not(:root) { overflow: hidden } knipt het anders af
+   (dat wint van een losse class in Webflow, vandaar hier) */
+.nav_brand .nav_brand-logo { overflow: visible; }
 .nav_brand-logo path { transition: transform 0.7s cubic-bezier(0.77, 0, 0.175, 1), opacity 0.5s ease; }
 [data-bgf-logo-short] .nav_brand-logo path:nth-child(-n+7) { transform: translateX(-17.1%); }
 [data-bgf-logo-short] .nav_brand-logo path:nth-child(n+8) { opacity: 0; transform: translateX(-12%); }
