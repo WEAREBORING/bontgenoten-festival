@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.57.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.57.1: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -1133,15 +1133,18 @@
   }, ['ScrollTrigger', 'SplitText']);
 
   /* Bunny-videospeler (Section - Video), naar Osmo's "Custom Bunny HLS Player (Basic)" met dezelfde attributen, alleen het deel
-     dat we gebruiken: [data-bunny-player-init] met data-player-src (HLS .m3u8 van Bunny Stream) en data-player-autoplay="true"
+     dat we gebruiken: [data-bunny-player-init] met data-player-src (HLS .m3u8 van Bunny Stream; data-player-src-portrait = 9:16 voor telefoons) en data-player-autoplay="true"
      speelt stil en in een lus zodra hij in beeld is en pauzeert erbuiten. De <video> maakt site.js (class video_media).
      [data-player-control="mute"] (een <button> over de hele video) zet het geluid aan en weer uit; site.js houdt aria-label,
      aria-pressed, data-bgf-cursor-label (de cursortekst) en [data-player-hint] (de tekst op touch) bij.
      Status voor de css: data-player-status idle/loading/playing/paused, data-player-activated, data-player-muted.
      Reduced motion: geen autoplay; de knop speelt de video met geluid af en pauzeert hem weer.
      HLS: Safari speelt .m3u8 zelf, andere browsers via hls.js (alleen geladen als het nodig is). */
+  // klant 2026-12-09: data-player-src-portrait (prop "Video staand", 9:16) speelt op een staand scherm onder 992px
+  // shortcut: gekozen bij het laden; wie het scherm daarna draait, houdt de eerste versie
+  var portraitVideo = window.matchMedia('(max-width: 991px) and (orientation: portrait)').matches;
   each('[data-bunny-player-init]', function (player) {
-    var src = player.getAttribute('data-player-src');
+    var src = (portraitVideo && player.getAttribute('data-player-src-portrait')) || player.getAttribute('data-player-src');
     if (!src) return;
     var video = player.querySelector('video');
     if (!video) {
