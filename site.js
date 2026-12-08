@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.55.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.56.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -355,17 +355,19 @@
      groter, en sommige foto's hangen tot de helft buiten de rand (de sectie knipt, overflow: clip). l = liggend (3:2), anders staand (3:4). */
   // klant 2026-12-01: foto's een stuk groter (staand 300, liggend 460 i.p.v. 204/318) en minder tegelijk in beeld: 6 per blok van 2040 hoog
   // (was 7 per 1104), om en om links/rechts, zodat er per scherm 2 à 3 foto's staan
-  var COLLAGE = { w: 1440, h: 2040, spots: [
-    { x: 1010, y: 60, w: 300, s: 1 }, { x: 110, y: 380, w: 460, l: 1, s: 0.6 }, { x: 740, y: 740, w: 300, s: 1.3 },
-    { x: 200, y: 1110, w: 300, s: 1 }, { x: 900, y: 1420, w: 460, l: 1, s: 0.6 }, { x: 520, y: 1720, w: 300, s: 1.3 }
+  // klant 2026-12-08: nog groter (x1.25: staand 375, liggend 575), het blok groeit mee (2550), dus evenveel lucht ertussen
+  var COLLAGE = { w: 1440, h: 2550, spots: [
+    { x: 1010, y: 75, w: 375, s: 1 }, { x: 110, y: 475, w: 575, l: 1, s: 0.6 }, { x: 740, y: 925, w: 375, s: 1.3 },
+    { x: 200, y: 1390, w: 375, s: 1 }, { x: 820, y: 1775, w: 575, l: 1, s: 0.6 }, { x: 520, y: 2150, w: 375, s: 1.3 }
   ] };
   // telefoons (BORING 2026-12-02: "niet zo mooi als desktop", foto's liepen over elkaar): dezelfde opzet als desktop, 6 per blok, om en om
   // links/rechts met veel lucht ertussen, zodat ook de parallax (0.6/1/1.3) ze niet over elkaar schuift
   // BORING 2026-12-02: op telefoons onder elkaar met steeds dezelfde ruimte (gap) ertussen, y volgt uit de vorige foto; de parallax daar
   // per foto en zwakker (PHONE_PARALLAX), zodat buren elkaar nooit raken
+  // klant 2026-12-08: groter (staand 200, liggend 300 van 390)
   var COLLAGE_PHONE = { w: 390, gap: 90, top: 40, spots: [
-    { x: 196, w: 170, s: 1 }, { x: 24, w: 250, l: 1, s: 0.6 }, { x: 176, w: 170, s: 1.3 },
-    { x: 34, w: 170, s: 1 }, { x: 116, w: 250, l: 1, s: 0.6 }, { x: 110, w: 170, s: 1.3 }
+    { x: 172, w: 200, s: 1 }, { x: 20, w: 300, l: 1, s: 0.6 }, { x: 160, w: 200, s: 1.3 },
+    { x: 28, w: 200, s: 1 }, { x: 70, w: 300, l: 1, s: 0.6 }, { x: 100, w: 200, s: 1.3 }
   ] };
   // telefoon/tablet (onder 992px, bij het laden): parallax per foto rond zijn eigen plek, vaste afstand van 50px per snelheidsverschil
   // (max ~20px verschuiving, de galerij heeft 650 op desktop); shortcut: bij het laden gekozen; wie over 992px heen schaalt, moet herladen
@@ -504,6 +506,9 @@
   function heroBehindLineup(hero, canvas) {
     var still = lineupSection.querySelector('[data-bgf-lineup-backdrop]'), last = '';
     still.setAttribute('data-bgf-covered', '');
+    // klant 2026-12-08 (mobiel): LINE-UP in het glas viel achter de foto's; 60vh lucht boven de line-up zoals op desktop (data-bgf-hero),
+    // zodat het woord los in beeld staat voordat de kaarten eroverheen schuiven (de hoogte-watcher van data-bgf-card meet daarna opnieuw)
+    lineupSection.style.paddingTop = '60vh';
     // de still van de line-up ligt boven de hero-laag; weg zodra het verloop tekent
     canvas.addEventListener('bgf:rendered', function () { still.style.visibility = 'hidden'; }, { once: true });
     function update() {
@@ -713,6 +718,32 @@
     requestAnimationFrame(frame);
     cv.bgfTrail = { M: M, E: E, state: function () { return { pts: pts.length, on: on, head: head, host: host && host.className, playing: g && g.playing }; } };
   }).catch(function (e) { console.error('site.js:', e); });
+
+  /* TIJDELIJK, test (klant 2026-12-08, referentie extrema.be): ?wash = de creme secties worden een zachte, onscherpe kleurwas in de
+     jubileumkleuren met korrel, zoals de lichte secties op extrema.be; ?wash=soft houdt de creme basis en legt de kleur er zachter over.
+     Per sectie schuift de reeks een kleur op, zodat de pagina van boven naar onder door het verloop loopt. Alleen CSS (site.css .bgf-wash):
+     grote zachte vlekken die langzaam drijven; reduced motion: stil. Pine blijft eruit (te donker achter zwarte tekst). */
+  var washQ = new URLSearchParams(location.search);
+  if (washQ.has('wash')) ready(function () {
+    var soft = washQ.get('wash') === 'soft';
+    var C = ['#FDAE04', '#F57513', '#FF2A00', '#EC7CEE', '#0580CD'];   // honey, sunset, cayenne, flamingo, lagoon
+    var SPOTS = [[12, 18], [80, 30], [30, 78], [88, 88]];
+    each('.gallery_section, .quote_section, .about_section, .faq_section, .faq-contact_section, .logo-wall_component', function (host, i) {
+      if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      host.style.isolation = 'isolate';
+      var layer = document.createElement('div');
+      layer.className = 'bgf-wash'; layer.setAttribute('aria-hidden', 'true');
+      if (soft) layer.setAttribute('data-bgf-wash-soft', '');
+      else layer.style.backgroundColor = C[(i + 1) % C.length];
+      SPOTS.forEach(function (p, k) {
+        var b = document.createElement('span');
+        b.className = 'bgf-wash-blob';
+        b.style.cssText = 'left:' + p[0] + '%;top:' + p[1] + '%;--bgf-wash:' + C[(i + k) % C.length] + ';animation-delay:' + (-k * 9) + 's';
+        layer.appendChild(b);
+      });
+      host.insertBefore(layer, host.firstChild);
+    });
+  });
 
   /* TIJDELIJK, test (BORING 2026-12-01): ?creme=flow|glass|warm|cool = een stevige creme basis met één geanimeerde zwiep van het
      jubileumverloop eroverheen, die van kleur wisselt terwijl hij beweegt (zoals het cursorspoor door de kleuren ging). De zwiep is

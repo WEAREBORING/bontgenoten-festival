@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.css v1.55.0: alleen wat Webflow niet zelf kan. Bron: site.css in WEAREBORING/bontgenoten-festival. */
+/* Bontgenoten Festival site.css v1.56.0: alleen wat Webflow niet zelf kan. Bron: site.css in WEAREBORING/bontgenoten-festival. */
 
 /* Vloeiende root-fontgrootte: 1rem = 16px op het ontwerpformaat (1440 x 900) en daaronder. Groter alleen als het scherm
    zowel breder als hoger is, tot 18px; zo past een sectie ook op een breed maar laag scherm.
@@ -50,9 +50,9 @@ html.bgf-cursor-on, html.bgf-cursor-on * { cursor: none !important; }
 .nav_toggle[aria-expanded="true"] .nav_toggle-line:first-child { transform: translateY(0.25rem) rotate(45deg); }
 .nav_toggle[aria-expanded="true"] .nav_toggle-line:last-child { transform: translateY(-0.25rem) rotate(-45deg); }
 html.bgf-nav-open { overflow: hidden; }
-/* Links, logo en hamburger zonder blend (klant 2026-12-01): creme boven donker (data-bgf-nav-on-dark, site.js), anders zwart; open menu (zwart) creme */
+/* Links, logo en hamburger zonder blend (klant 2026-12-01): creme boven donker (data-bgf-nav-on-dark, site.js), anders zwart; open menu (creme sinds klant 2026-12-08) zwart */
 [data-bgf-nav]:not([data-bgf-nav-on-dark]) .nav_bar { color: var(--_theme---text--primary); }
-html.bgf-nav-open [data-bgf-nav] .nav_bar { color: var(--_theme---text--on-dark); }
+html.bgf-nav-open [data-bgf-nav] .nav_bar { color: var(--_theme---text--primary); }
 /* Tickets-knop in de nav: Creme boven de hero en footer (data-bgf-nav-dark), anders zwart (zoals de Black-variant) */
 [data-bgf-nav]:not([data-bgf-nav-on-dark]) .nav_actions .button_wrapper { border-color: var(--_theme---action--primary); }   /* variant Creme hover-rand: de lijnen zijn de achtergrond, de rand kleurt mee */
 [data-bgf-nav]:not([data-bgf-nav-on-dark]) .nav_actions .button_text { color: var(--_theme---action--contrast); text-shadow: 0 1em 0 var(--_theme---action--primary); }
@@ -123,6 +123,15 @@ html.bgf-nav-open [data-bgf-nav] .nav_bar { color: var(--_theme---text--on-dark)
 .bgf-trail { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; display: block; }
 /* TIJDELIJK ?creme= (site.js): de zwiep achter de inhoud van de sticky creme secties, onder het cursorspoor (-1); alleen de sectie knipt hem.
    De canvas is klein (zie cremeRes) en wordt zacht opgeschaald */
+/* TIJDELIJK ?wash (site.js, klant 2026-12-08, als extrema.be): zachte kleurvlekken achter de inhoud van de creme secties, met korrel */
+.bgf-wash { position: absolute; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
+.bgf-wash::after { content: ""; position: absolute; inset: 0; opacity: 0.22; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.bgf-wash-blob { position: absolute; width: 110vmax; height: 110vmax; margin: -55vmax 0 0 -55vmax; border-radius: 50%;
+  background: radial-gradient(closest-side, var(--bgf-wash), transparent); animation: bgf-wash 30s ease-in-out infinite alternate; }
+[data-bgf-wash-soft] .bgf-wash-blob { opacity: 0.5; }
+@keyframes bgf-wash { from { transform: translate(-8%, -4%) scale(1); } to { transform: translate(8%, 6%) scale(1.2); } }
+@media (prefers-reduced-motion: reduce) { .bgf-wash-blob { animation: none; } }
 .bgf-creme { position: absolute; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
 .bgf-creme-canvas { position: absolute; top: -50vh; left: 0; width: 100%; height: 200vh; display: block; }   /* sectiebreed, scherm in het midden */
 /* data-bgf-curve (Section - Marquee): de SVG met de tekst op de gebogen lijn ligt boven het verloop; site.js knipt de sectie tot de band */
