@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.57.1: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.58.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -194,7 +194,7 @@
   if (document.querySelector('[data-bgf-lenis]') && !reduce.matches) withGsap(function (gsap) {
     load('https://cdn.jsdelivr.net/npm/lenis@1.3.26/dist/lenis.min.js').then(function () {
       if (!window.Lenis) return;
-      var lenis = new window.Lenis({ lerp: 0.1, wheelMultiplier: 0.7, anchors: true, autoRaf: false });
+      var lenis = window.bgfLenis = new window.Lenis({ lerp: 0.1, wheelMultiplier: 0.7, anchors: true, autoRaf: false });
       gsap.ticker.add(function (t) { lenis.raf(t * 1000); });
       gsap.ticker.lagSmoothing(0);
       document.addEventListener('click', function (e) {
@@ -986,7 +986,8 @@
         var firstCard = document.querySelector('[data-bgf-card]');
         var pinLength = function () {
           var gap = firstCard ? parseFloat(getComputedStyle(firstCard).marginTop) || 0 : 0;
-          return hero.offsetHeight + (lineupSection ? lineupSection.offsetHeight : 0) + Math.max(0, gap);
+          var linePin = lineupSection && lineupSection.bgfPinLength ? lineupSection.bgfPinLength() : 0;   // ?lineupscroll
+          return hero.offsetHeight + (lineupSection ? lineupSection.offsetHeight : 0) + linePin + Math.max(0, gap);
         };
         window.ScrollTrigger.create({ trigger: hero, start: 'top top', end: function () { return '+=' + pinLength(); },
           pin: true, pinSpacing: false, invalidateOnRefresh: true,
@@ -1232,7 +1233,11 @@
      plekken). Slepen (met inertie), pijltjes, toetsen en klikken op een zijkaart draaien de rij;
      hij loopt rond (korte lijsten worden herhaald tot er minstens 10 kaarten zijn). De naam van de artiest in het midden staat in
      [data-bgf-lineup-info] (creme blok met naam, toevoeging en genre). Dagknoppen [data-bgf-lineup-day] filteren.
-     Reduced motion: geen inertie en geen animaties, wel alles bedienbaar. De maten staan in site.css ([data-bgf-lineup-ready]). */
+     Reduced motion: geen inertie en geen animaties, wel alles bedienbaar. De maten staan in site.css ([data-bgf-lineup-ready]).
+     TIJDELIJK, test (klant 2026-12-09): ?lineupscroll = de sectie blijft staan (pin) en scrollen draait de rij, 0.3 schermhoogte per
+     artiest, van de eerste tot de laatste (geen lus); 25 kaarten (de voorbeeldartiesten herhaald, teller 01/25). Slepen staat dan uit,
+     de pijltjes scrollen de pagina naar de vorige/volgende artiest. Ook op telefoons. Reduced motion: gewone slider. */
+  var lineupScroll = /[?&]lineupscroll\b/.test(location.search) && !reduce.matches, SCROLL_N = 25, PER_CARD = 0.3;
   each('[data-bgf-lineup]', function (section) {
     var slider = section.querySelector('[data-bgf-lineup-slider]');
     var list = slider && slider.querySelector('.w-dyn-items');
@@ -1281,7 +1286,7 @@
       var stepTrack = 0;   // baan-px van het midden tot plek 1 (sleepafstand per kaart), in fit()
 
       // ---- ring: de kaarten van de gekozen dag, herhaald tot minstens 10 (kopieën zijn verborgen voor schermlezers) ----
-      var ring = [], cards = [], pos = 0, lastPos = NaN, active = -1, tween = null, target = 0, settled = true, k = 1;
+      var ring = [], cards = [], pos = 0, lastPos = NaN, active = -1, tween = null, target = 0, settled = true, k = 1, scrollPin = null;
       var wrap = function (d, n) { return ((d % n) + n + n / 2) % n - n / 2; };
       var stepPx = function () { return stepTrack * k; };
       var proxy = document.createElement('div');
@@ -1301,7 +1306,9 @@
         var pick = artists.filter(function (a) { return day === 'all' || a.day === day; });
         artists.forEach(function (a) { a.node.hidden = pick.indexOf(a) < 0; if (a.node.hidden) a.node.removeAttribute('data-bgf-slot'); });
         ring = []; cards = [];
-        while (ring.length < 10) pick.forEach(function (a) { ring.push(a); });
+        var min = lineupScroll ? SCROLL_N : 10;
+        while (ring.length < min) pick.forEach(function (a) { ring.push(a); });
+        if (lineupScroll) ring = ring.slice(0, SCROLL_N);
         ring.forEach(function (a, slot) {
           var card = cards.indexOf(a.node) < 0 ? a.node : a.node.cloneNode(true);
           if (card !== a.node) { card.setAttribute('data-bgf-lineup-clone', ''); list.appendChild(card); }
@@ -1314,7 +1321,7 @@
           if (img) { img.setAttribute('draggable', 'false'); img.loading = 'eager'; if (img.decode) img.decode().catch(function () {}); }
           cards.push(card);
         });
-        setPos(0); target = 0; active = -1; lastPos = NaN; settle();
+        setPos(scrollPin ? scrollPin.progress * (cards.length - 1) : 0); target = Math.round(pos); active = -1; lastPos = NaN; settle();
       }
       function setPos(p) { pos = p; gsap.set(proxy, { x: -p * stepPx() }); if (drag) drag.update(); }
       function render(force) {
@@ -1322,7 +1329,7 @@
         lastPos = pos;
         var n = cards.length;
         cards.forEach(function (c, i) {
-          var d = wrap(i - pos, n), a = Math.abs(d), S = at(d), op = S.opacity, st = c.style;
+          var d = lineupScroll ? i - pos : wrap(i - pos, n), a = Math.abs(d), S = at(d), op = S.opacity, st = c.style;
           st.visibility = op <= 0 ? 'hidden' : '';
           if (op <= 0) return;
           st.transform = 'translate3d(' + S.tx + 'px, 0, ' + S.tz + 'px) rotateY(' + S.ry + 'deg) scale(' + S.sc + ')';
@@ -1342,8 +1349,9 @@
           lastSlotPos = slotPos;
           // alleen het nummer wisselt; "/ 08" staat stil (BORING 2026-11-27)
           var num = counter.querySelector('b'), total = counter.querySelector('span');
-          if (num && total) { swapText(num, pad(uniq.indexOf(now) + 1), dir); total.textContent = '/ ' + pad(uniq.length); }
-          else counter.innerHTML = '<b>' + pad(uniq.indexOf(now) + 1) + '</b> <span>/ ' + pad(uniq.length) + '</span>';
+          var nr = lineupScroll ? slot + 1 : uniq.indexOf(now) + 1, of = lineupScroll ? n : uniq.length;
+          if (num && total) { swapText(num, pad(nr), dir); total.textContent = '/ ' + pad(of); }
+          else counter.innerHTML = '<b>' + pad(nr) + '</b> <span>/ ' + pad(of) + '</span>';
           swapText(infoGenre, (now && now.genre) || '', dir);
         }
       }
@@ -1415,7 +1423,13 @@
         if (reduce.matches) { setPos(t); settle(); return; }
         tween = gsap.to(proxy, { x: -t * stepPx(), duration: 0.8, ease: 'expo.out', onComplete: function () { drag.update(); settle(); } });
       }
-      function step(dir) { goTo((settled ? Math.round(cur()) : target) + dir); }
+      function step(dir) {
+        var t = (settled ? Math.round(cur()) : target) + dir;
+        if (!scrollPin) { goTo(t); return; }
+        t = clamp(t, 0, cards.length - 1);
+        var y = scrollPin.start + t / (cards.length - 1) * (scrollPin.end - scrollPin.start);
+        if (window.bgfLenis) window.bgfLenis.scrollTo(y, { duration: 0.8 }); else window.scrollTo({ top: y, behavior: 'smooth' });
+      }
       function goToSlot(slot) { var p = Math.round(cur()); goTo(p + wrap(slot - p, cards.length)); }
 
       var drag = window.Draggable.create(proxy, {
@@ -1506,9 +1520,37 @@
       fit();
       document.fonts.ready.then(function () {   // SplitText meet met het echte lettertype
         build('all'); movePill(false);
+        if (lineupScroll) scrollMode();
         if (window.ScrollTrigger) window.ScrollTrigger.refresh();   // de sectie is nu anders hoog (pin van de hero)
       });
-    }, ['Draggable', 'InertiaPlugin', 'SplitText']);
+      // ?lineupscroll: pin zo lang als de rij (de hero-pin op desktop rekent section.bgfPinLength mee, zodat het verloop erachter blijft)
+      function scrollMode() {
+        drag.disable();
+        list.removeAttribute('data-bgf-cursor-drag'); list.removeAttribute('data-bgf-cursor-label');
+        var idle = 0;
+        section.bgfPinLength = function () { return (cards.length - 1) * PER_CARD * window.innerHeight; };
+        // pinSpacing expliciet: main-wrapper is flex, en dan zet ScrollTrigger hem standaard uit (de volgende secties schoven er dan overheen)
+        scrollPin = window.ScrollTrigger.create({ trigger: section, pin: true, pinSpacing: true, refreshPriority: 1, invalidateOnRefresh: true,
+          // past de inhoud (kop, dagen, slider) onder de nav, dan staat die midden in de ruimte onder de nav (telefoons); anders de slider
+          // (kaarten + balk) midden in beeld (desktop: de inhoud is hoger dan het scherm, plus 60vh lucht voor het LINE-UP-woord)
+          start: function () {
+            var cs = getComputedStyle(section), padT = parseFloat(cs.paddingTop), h = section.offsetHeight - padT - parseFloat(cs.paddingBottom);
+            var navH = 80, room = window.innerHeight - navH;
+            if (h <= room) return docTop(section) + padT - navH - (room - h) / 2;
+            return docTop(slider) + slider.offsetHeight / 2 - window.innerHeight / 2;
+          },
+          end: function () { return '+=' + section.bgfPinLength(); },
+          onUpdate: function (self) {
+            var p = self.progress * (cards.length - 1);
+            if (tween) { tween.kill(); tween = null; }
+            settled = false; target = Math.round(p);
+            gsap.set(proxy, { x: -p * stepPx() });
+            // stilgestaan: de kaarten klikken op de dichtstbijzijnde artiest (de scrollstand blijft waar hij is)
+            clearTimeout(idle);
+            idle = setTimeout(function () { goTo(Math.round(cur())); }, 180);
+          } });
+      }
+    }, ['Draggable', 'InertiaPlugin', 'SplitText', 'ScrollTrigger']);
   });
 
   /* Footer-CTA (.cta_wrapper): [cta-top|right|bottom|left] schuiven naar binnen. Beginstand staat in de head van de pagina. */
