@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.css v1.56.0: alleen wat Webflow niet zelf kan. Bron: site.css in WEAREBORING/bontgenoten-festival. */
+/* Bontgenoten Festival site.css v1.57.0: alleen wat Webflow niet zelf kan. Bron: site.css in WEAREBORING/bontgenoten-festival. */
 
 /* Vloeiende root-fontgrootte: 1rem = 16px op het ontwerpformaat (1440 x 900) en daaronder. Groter alleen als het scherm
    zowel breder als hoger is, tot 18px; zo past een sectie ook op een breed maar laag scherm.
@@ -53,6 +53,11 @@ html.bgf-nav-open { overflow: hidden; }
 /* Links, logo en hamburger zonder blend (klant 2026-12-01): creme boven donker (data-bgf-nav-on-dark, site.js), anders zwart; open menu (creme sinds klant 2026-12-08) zwart */
 [data-bgf-nav]:not([data-bgf-nav-on-dark]) .nav_bar { color: var(--_theme---text--primary); }
 html.bgf-nav-open [data-bgf-nav] .nav_bar { color: var(--_theme---text--primary); }
+/* Navlogo (site.js data-bgf-logo-short): paden 1-7 zijn BGF, 8-13 het 10-zegel. Zonder 10 schuift BGF naar het midden (29 van 169 eenheden) */
+.nav_brand-logo path { transition: transform 0.7s cubic-bezier(0.77, 0, 0.175, 1), opacity 0.5s ease; }
+[data-bgf-logo-short] .nav_brand-logo path:nth-child(-n+7) { transform: translateX(-17.1%); }
+[data-bgf-logo-short] .nav_brand-logo path:nth-child(n+8) { opacity: 0; transform: translateX(-12%); }
+@media (prefers-reduced-motion: reduce) { .nav_brand-logo path { transition: none; } }
 /* Tickets-knop in de nav: Creme boven de hero en footer (data-bgf-nav-dark), anders zwart (zoals de Black-variant) */
 [data-bgf-nav]:not([data-bgf-nav-on-dark]) .nav_actions .button_wrapper { border-color: var(--_theme---action--primary); }   /* variant Creme hover-rand: de lijnen zijn de achtergrond, de rand kleurt mee */
 [data-bgf-nav]:not([data-bgf-nav-on-dark]) .nav_actions .button_text { color: var(--_theme---action--contrast); text-shadow: 0 1em 0 var(--_theme---action--primary); }
@@ -96,6 +101,8 @@ html.bgf-nav-open [data-bgf-nav] .nav_bar { color: var(--_theme---text--primary)
 /* hero-verloop achter hero + line-up (telefoon, tablet, touch): vast op het scherm, site.js knipt hem tot die twee secties (--bgf-clip op de hero) */
 /* de donkere rand (hero_overlay) staat mee vast, zoals bij de vastgepinde hero op desktop: anders een naad op de onderrand van de hero */
 .bgf-gradient[data-bgf-fixed], .bgf-gradient[data-bgf-fixed] ~ .hero_overlay { position: fixed; top: 0; height: 100vh; height: 100lvh; clip-path: var(--bgf-clip, none); }
+/* marqueeband met de tekst in het glas (site.js bandText): de rij in Webflow blijft voor schermlezers maar verdwijnt uit beeld */
+[data-bgf-band-text] [data-bgf-marquee] { opacity: 0; transition: opacity 1.2s ease; }
 .bgf-gradient[data-bgf-crop] { top: 50%; height: auto; aspect-ratio: 16 / 9; transform: translateY(-50%); }
 /* achter de line-up (telefoon, tablet): de live canvas boven de glas-still (die heeft z-index -1 uit Webflow) */
 [data-bgf-lineup-backdrop] + .bgf-gradient { z-index: -1; }

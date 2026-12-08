@@ -534,12 +534,11 @@ const PRESETS = [
   { id:'bgf-glass', name:'BGF glas', desc:'Verloop achter stilstaande glasstroken, zonder 10', patch:{
     loopSec:20, hold:.55, animDisp:false, animGrad:false, animZoom:false, animBlur:false, animStrips:false, dispMin:.034, dispMax:.525, zoomMax:1.6, blurMax:.075, gMomentAmt:.32, gTurns:1, ripAmt:0, maskInfl:-.21,
     showShape:false, pointerStrips:true, pointerShift:.6, lens:false, pointerSmooth:.98 } },
-  // BORING 2026-12-08 (client: "not quite our branding"): the marquee band shows the brand gradient in its normal order, left to right
-  // (honey, sunset, cayenne, pine, lagoon, flamingo), as on guides.odb.nl: horizontal, no turning or per-strip colour shuffle, less glass displacement (it pushed half the band past flamingo); glass and fluid stay
-  { id:'bgf-band', name:'BGF band', desc:'BGF glas met het merkverloop horizontaal, voor de marqueeband', patch:{
-    loopSec:20, hold:.55, animDisp:false, animGrad:false, animZoom:false, animBlur:false, dispMin:.02, dispMax:.12, zoomMax:1.6, blurMax:.075, gMomentAmt:.32, ripAmt:.06, maskInfl:-.21,
-    showShape:false, pointerStrips:true, pointerShift:.6, lens:false, pointerSmooth:.98,
-    gradAngle:0, gradLen:1.95, gradOffset:-.35, gradRepeat:'clamp', gTurns:0, gSwing:0, gCouple:0, gStripCouple:0, stripColorRand:0, stripColorStep:0, fluidAmt:.2 } },
+  // BORING 2026-12-09 (client's own example from the gradient tool): the marquee band shows its text in the glass, like the 10 in the hero;
+  // site.js draws the moving text into a live mask (setMask). Colours as the Original Preset, the text a bit stronger (maskInfl)
+  { id:'bgf-band', name:'BGF band', desc:'Als BGF hero, met de marqueetekst (live mask) als vorm, voor de marqueeband', patch:{
+    loopSec:20, hold:.55, animDisp:false, animGrad:false, animZoom:false, animBlur:false, dispMin:.034, dispMax:.525, zoomMax:1.6, blurMax:.075, gMomentAmt:.32, gTurns:1, ripAmt:.06, maskInfl:-.4,
+    pointerStrips:true, pointerShift:.6, lens:false, pointerSmooth:.98 } },
 ];
 Object.assign(DEFAULTS, deep(PRESET7));
 // ---------- bron: "10" in Suisse BP Int'l ----------

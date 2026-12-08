@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.56.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.57.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -376,6 +376,7 @@
   each('[data-bgf-collage]', function (list) {
     var wide = window.matchMedia('(min-width: 992px)'), lastWidth = 0;
     var section = list.closest('section'), after = section && section.nextElementSibling, LEAD = 0.45;   // afgesteld (BORING 2026-11-30: iets later): de snelle foto's (parallax) staan dan net onder de bovenrand
+    var LEAD_PHONE = 1.4;   // klant 2026-12-09: onder 992px komt de brandmovie na de laatste foto sneller in beeld
     function layout() {
       // alleen bij een andere breedte: iOS stuurt resize bij elke in- en uitklap van de adresbalk
       if (window.innerWidth === lastWidth) return;
@@ -410,7 +411,7 @@
       // die begint een scherm eerder (margin-top -100vh) en komt onderin binnen als de laatste foto's bijna boven uit beeld zijn
       // hij dekt het scherm voordat de titel vertrekt. Zonder volgende sectie: 1.25 titelhoogte zoals eerst.
       var title = list.parentNode.querySelector('.gallery_title'), overlap = items.length && after;
-      list.style.height = items.length ? ((bottom + 80) * k + lift + spread + (title ? title.offsetHeight * (overlap ? 2 - LEAD : 1.25) : 0)) + 'px' : '';
+      list.style.height = items.length ? ((bottom + 80) * k + lift + spread + (title ? title.offsetHeight * (overlap ? 2 - (wide.matches ? LEAD : LEAD_PHONE) : 1.25) : 0)) + 'px' : '';
       // shortcut: de pin-spacer van data-bgf-lock neemt deze marge over bij het aanmaken; wie over 992px heen schaalt, moet herladen
       if (after) after.style.marginTop = overlap ? '-100vh' : '';
     }
@@ -498,7 +499,7 @@
   }
   /* Waar de hero niet vastgepind is (telefoon, tablet, touch; de glas-still achter de line-up is dan zichtbaar) staat het hero-verloop
      vast op het scherm achter hero én line-up: één canvas, dus geen naad tussen de twee, geknipt tot die twee secties (de galerij komt er
-     gewoon overheen). Bij het scrollen schuift in het glas de 10 weg en komt LINE-UP in beeld, zoals bij de vastgepinde hero (BORING 2026-12-02). */
+     gewoon overheen). Bij het scrollen schuift in het glas de 10 weg en komt er leeg glas onder (sinds klant 2026-12-09 zonder LINE-UP, zie below). */
   function lineupBehindHero() {
     var still = lineupSection && lineupSection.querySelector('[data-bgf-lineup-backdrop]');
     return !!still && getComputedStyle(still).display !== 'none';
@@ -506,9 +507,6 @@
   function heroBehindLineup(hero, canvas) {
     var still = lineupSection.querySelector('[data-bgf-lineup-backdrop]'), last = '';
     still.setAttribute('data-bgf-covered', '');
-    // klant 2026-12-08 (mobiel): LINE-UP in het glas viel achter de foto's; 60vh lucht boven de line-up zoals op desktop (data-bgf-hero),
-    // zodat het woord los in beeld staat voordat de kaarten eroverheen schuiven (de hoogte-watcher van data-bgf-card meet daarna opnieuw)
-    lineupSection.style.paddingTop = '60vh';
     // de still van de line-up ligt boven de hero-laag; weg zodra het verloop tekent
     canvas.addEventListener('bgf:rendered', function () { still.style.visibility = 'hidden'; }, { once: true });
     function update() {
@@ -521,6 +519,39 @@
     window.addEventListener('resize', update);
     update();
   }
+  /* klant 2026-12-09 (haar voorbeeld uit de gradient-tool): in de marqueeband staat de tekst zelf in het glas, in Suisse-kapitalen,
+     zoals de 10 in de hero (live mask van de engine), in plaats van creme TAN-tekst op het verloop. De rij in Webflow blijft de bron en
+     blijft er voor schermlezers, maar is onzichtbaar zodra het verloop tekent; data-bgf-marquee schuift de tekst met el.bgfMask(pos). */
+  function bandText(el, canvas) {
+    var g = el.bgfGradient, item = el.querySelector('[data-bgf-marquee-item]');
+    // de delen staan in losse spans zonder spaties ertussen ("Eindhoven•5 & 6 juni"): per kind, met lucht rond de punten
+    var text = [].map.call(item.children, function (c) { return c.textContent.trim(); }).filter(Boolean).join('   ').toUpperCase() + '   ';
+    if (!text.trim()) text = item.textContent.trim().toUpperCase() + '   ';
+    var cv = document.createElement('canvas'), ctx = cv.getContext('2d'), run = 0, last = -1, W = 0, H = 0, pos = 0, width = 0, h = 0;
+    function size() {
+      if (el.clientWidth === width && el.clientHeight === h) return;
+      width = el.clientWidth; h = el.clientHeight;
+      var k = 1 / (1 - 2 * g.maskInset);   // het beeld is het middelste deel van het masker
+      W = cv.width = Math.round(width * k); H = cv.height = Math.round(h * k);
+      ctx.font = '700 ' + Math.round(h * 0.42) + 'px "Suisse Bp Intl", "Suisse BP", sans-serif';   // na width/height: die wissen de context
+      ctx.textBaseline = 'middle';
+      run = ctx.measureText(text).width;
+      last = -1; draw(pos);
+    }
+    function draw(p) {
+      pos = p;
+      if (p === last || !run) return;
+      last = p;
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);   // wit = vorm, zwart = leeg
+      ctx.fillStyle = '#fff';
+      for (var x = -p * run; x < W; x += run) ctx.fillText(text, x, H / 2);
+      g.updateMask();
+    }
+    el.bgfMask = draw;
+    g.setMask(cv);   // meteen, anders tekent de engine eerst zijn eigen 10
+    document.fonts.ready.then(function () { size(); new ResizeObserver(size).observe(el); });
+    canvas.addEventListener('bgf:rendered', function () { el.setAttribute('data-bgf-band-text', ''); }, { once: true });
+  }
   if (liveGradient) load(gradientSrc).then(function () {
     each('[data-bgf-gradient]', function (el) {
       var canvas = document.createElement('canvas');
@@ -529,15 +560,21 @@
       // smalle band (marquee): de canvas krijgt de verhouding van een scherm (16:9) en de band toont daar een strook uit, zodat het
       // verloop eruitziet als in de hero in plaats van alle kleuren in een paar centimeter; resolutie 1x is daar genoeg;
       // de muis doet daar niets (de stroken schuiven met de marquee mee, zie data-bgf-marquee)
-      var band = el.clientWidth > el.clientHeight * 3;
-      if (band) canvas.setAttribute('data-bgf-crop', '');
+      // marqueeband met de tekst in het glas (bandText) vult de band zelf; andere smalle banden een 16:9-uitsnede zoals eerst.
+      // De rij telt altijd als band: op telefoons is de band bij het starten nog hoger (lettertypes laden nog)
+      var marquee = !!el.querySelector('[data-bgf-marquee-item]'), band = marquee || el.clientWidth > el.clientHeight * 3;
+      if (band && !marquee) canvas.setAttribute('data-bgf-crop', '');
       // de hero krijgt LINE-UP een scherm lager in het glas zodra er een line-up-sectie op de pagina staat (zie data-bgf-hero)
       var hero = el.hasAttribute('data-bgf-hero'), mouse = finePointer.matches, lineup = hero && lineupBehindHero();
       if (lineup) canvas.setAttribute('data-bgf-fixed', '');   // vóór de start: de engine meet de canvas (schermgroot)
       startGradient(el, canvas, el.getAttribute('data-bgf-gradient') || 'bgf-hero', null,
-        { maxDpr: band ? 1 : hero ? (mouse ? 2 : 1.5) : mouse ? 1.5 : 1, pointer: !band && mouse, below: hero && lineupSection ? 'LINE-UP' : null,
+        { maxDpr: band ? 1 : hero ? (mouse ? 2 : 1.5) : mouse ? 1.5 : 1, pointer: !band && mouse,
+          // klant 2026-12-09 (mobiel): LINE-UP in het glas las als "LINNE-UUP" en vroeg te veel ruimte; waar de hero niet vastgepind is
+          // schuift de 10 nog wel weg, maar komt er leeg glas onder (de gewone LINE-UP-kop blijft). shortcut: ' ' = een leeg vel voor de engine
+          below: hero && lineupSection ? (lineup ? ' ' : 'LINE-UP') : null,
           watch: lineup ? [el, lineupSection] : null });
       if (lineup) heroBehindLineup(el, canvas);
+      if (marquee) bandText(el, canvas);
       // [data-bgf-gradient-focus] (footer: het CTA-blok): de 10 staat midden achter dat blok in plaats van midden in de hele sectie (BORING 2026-12-02)
       var focus = el.querySelector('[data-bgf-gradient-focus]'), focusW = 0;
       var aim = function () {
@@ -1628,6 +1665,7 @@
         var step = speed * dt / period;
         pos = ((pos + step) % 1 + 1) % 1;
         if (curve) curve.offset(pos); else gsap.set(items, { xPercent: -pos * 100, force3D: true });
+        if (band.bgfMask) band.bgfMask(pos);   // tekst in het glas (bandText)
         var g = band.bgfGradient;
         if (g && !canvasW) measure();   // de canvas komt pas na het laden van gradient.js
         if (g && canvasW) {
@@ -1890,6 +1928,15 @@
     document.addEventListener('bgf:cursor', function () { setLabel(); setState(); });
     document.documentElement.addEventListener('mouseleave', function () { gsap.to(ovals, { opacity: 0, duration: 0.2, overwrite: 'auto' }); });
   });
+
+  /* Navlogo (klant 2026-12-09, "te veel 10'en"): op een pagina met een hero (die heeft zijn eigen 10) toont het logo bovenaan alleen BGF;
+     na driekwart hero schuift BGF opzij en komt de 10 erbij. site.css doet de beweging (data-bgf-logo-short op de nav). */
+  var logoHero = document.querySelector('[data-bgf-hero]'), logoNav = document.querySelector('[data-bgf-nav]');
+  if (logoHero && logoNav) {
+    var logoShort = function () { logoNav.toggleAttribute('data-bgf-logo-short', window.scrollY < logoHero.offsetHeight * 0.75); };
+    window.addEventListener('scroll', logoShort, { passive: true });
+    logoShort();
+  }
 
   /* data-bgf-nav (Global - Nav): dropdowns en het mobiele menu, zonder Navbar of Dropdown van Webflow.
      data-bgf-dropdown om elk menu met daarin -toggle (button) en -panel; data-bgf-nav-toggle (hamburger, onder 992px) opent
