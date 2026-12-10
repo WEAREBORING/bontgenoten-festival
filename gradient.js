@@ -553,8 +553,11 @@ function buildSource(st, W, H, maxTex){
   const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
   const ctx = cv.getContext('2d'); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cw, ch);
   if (st.showShape !== false) {
-    const chars = [...String(st.text || '10')]; /* BORING: was ['1','0'] */
     const font = s => `${st.fontWeight || 700} ${s}px "Suisse Bp Intl", "Suisse BP", "Helvetica Neue", Arial, sans-serif`;
+    // BORING: '\n' = more lines, centred under each other; the widest line sets the size (fit) and the measurements
+    const lines = String(st.text || '10').split('\n'); ctx.font = font(100);
+    const widest = lines.reduce((a, b) => ctx.measureText(b).width > ctx.measureText(a).width ? b : a);
+    const chars = [...widest]; /* BORING: was ['1','0'] */
     // BORING: fit mode. st.fitMarginPx (output px) set = the text's ink spans the output width minus that margin per side, centred.
     const fit = st.fitMarginPx != null, ink = s => { // ink box of the tracked string at size s, relative to the drawing start x = -tw/2
       ctx.font = font(s); const t = (st.tracking || 0) * s, mm = chars.map(c => ctx.measureText(c)), w = mm.reduce((a, b) => a + b.width, 0) + t*(chars.length-1);
@@ -565,16 +568,19 @@ function buildSource(st, W, H, maxTex){
     const tr = (st.tracking || 0) * px;
     ctx.font = font(px); ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#fff';
     const ws = chars.map(c => ctx.measureText(c).width), tw = ws.reduce((a, b) => a + b, 0) + tr*(chars.length-1);
-    const m = ctx.measureText(String(st.text || '10')), asc  /* BORING: was '10' */ = m.actualBoundingBoxAscent || px*.7, dsc = m.actualBoundingBoxDescent || 0;
+    const m = ctx.measureText(widest), asc  /* BORING: was '10' */ = m.actualBoundingBoxAscent || px*.7, dsc = m.actualBoundingBoxDescent || 0;
     ctx.save(); ctx.translate(cw/2 + (fit ? 0 : st.posX)*k*asp[0] + shift*(st.stretchX || 1), ch/2 + st.posY*k*asp[1]); ctx.rotate((st.rotation||0)*Math.PI/180); ctx.scale(st.stretchX || 1, 1);
     // dupliceren: meerdere 10-en in een rij, kolom of raster, als geheel gecentreerd
     const n = clamp(Math.round(st.dupCount || 1), 1, 12), mode = st.dupMode || 'h', gap = st.dupGap ?? .15;
-    const cellW = tw*(1 + gap), cellH = (asc + dsc)*(1 + gap);
+    const lineH = (asc + dsc)*1.12, cellW = tw*(1 + gap), cellH = ((asc + dsc)*(1 + gap)) + lineH*(lines.length - 1);
     const cols = mode === 'v' ? 1 : (mode === 'h' ? n : Math.ceil(Math.sqrt(n))), rows = Math.ceil(n/cols);
     for (let j = 0; j < n; j++){
       const ci = j % cols, ri = Math.floor(j/cols), inRow = Math.min(cols, n - ri*cols);
       const ox = (ci - (inRow - 1)/2)*cellW, oy = (ri - (rows - 1)/2)*cellH;
-      let x = -tw/2 + ox; const y = (asc - dsc)/2 + oy; chars.forEach((c, i) => { ctx.fillText(c, x, y); x += ws[i] + tr; });
+      lines.forEach((line, li) => { // BORING: each line centred on its own width
+        const lc = [...line], lw = lc.map(c => ctx.measureText(c).width), ltw = lw.reduce((a, b) => a + b, 0) + tr*(lc.length-1);
+        let x = -ltw/2 + ox; const y = (asc - dsc)/2 + oy + (li - (lines.length - 1)/2)*lineH; lc.forEach((c, i) => { ctx.fillText(c, x, y); x += lw[i] + tr; });
+      });
     }
     ctx.restore();
   }
