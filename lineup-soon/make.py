@@ -5,7 +5,7 @@ import subprocess, sys, os
 
 INK, BG = '#0C0C0C', '#F4EAE1'
 W, H, TOP = 480, 600, 0.11      # card size; space above the head as a share of the card
-UP, ISO, EPS, MIN_AREA = 2, 128, 0.45, 40  # upscale before tracing, threshold, simplify tolerance (px), smallest kept loop
+UP, BLUR, ISO, EPS, MIN_AREA = 3, 1.6, 128, 0.9, 90  # upscale, blur (px, smooths jaggies), threshold, simplify tolerance (px), smallest loop
 
 def gray(path, vf=''):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-vf', (vf + ',' if vf else '') + 'format=gray', '-f', 'image2pipe',
@@ -71,11 +71,21 @@ def rdp(p, eps):
     i, d = max(((i, abs(dy * (x - x0) - dx * (y - y0)) / n) for i, (x, y) in enumerate(p)), key=lambda t: t[1])
     return rdp(p[:i + 1], eps)[:-1] + rdp(p[i:], eps) if d > eps else [p[0], p[-1]]
 
+def curve(p):
+    # closed Catmull-Rom spline through the points, written as cubic Beziers: smooth edges instead of straight steps
+    n, f = len(p), lambda v: f'{v:.1f}'
+    out = f'M{f(p[0][0])} {f(p[0][1])}'
+    for i in range(n):
+        a, b, c, e = p[i - 1], p[i], p[(i + 1) % n], p[(i + 2) % n]
+        out += (f'C{f(b[0] + (c[0] - a[0]) / 6)} {f(b[1] + (c[1] - a[1]) / 6)} '
+                f'{f(c[0] - (e[0] - b[0]) / 6)} {f(c[1] - (e[1] - b[1]) / 6)} {f(c[0])} {f(c[1])}')
+    return out + 'Z'
+
 def area(p): return abs(sum(p[i][0] * p[i - 1][1] - p[i - 1][0] * p[i][1] for i in range(len(p)))) / 2
 
 def svg(path, box):
     x0, y0, x1, y1 = box
-    w, h, px = gray(path, f'crop={x1 - x0}:{y1 - y0}:{x0}:{y0},scale=iw*{UP}:ih*{UP}:flags=lanczos')
+    w, h, px = gray(path, f'crop={x1 - x0}:{y1 - y0}:{x0}:{y0},scale=iw*{UP}:ih*{UP}:flags=lanczos,gblur=sigma={BLUR}')
     s = min(H * (1 - TOP) / h, W * 0.96 / w)      # head at TOP (or narrower if the figure is wide), the chest cut on the bottom edge
     ox, oy = (W - w * s) / 2, H - h * s
     d = []
@@ -84,7 +94,7 @@ def svg(path, box):
         i = max(range(len(loop)), key=lambda j: (loop[j][0] - loop[0][0]) ** 2 + (loop[j][1] - loop[0][1]) ** 2)
         q = rdp(loop[:i + 1], EPS)[:-1] + rdp(loop[i:] + [loop[0]], EPS)[:-1]   # split at the far point: a closed loop has no chord
         if len(q) < 3 or area(q) < MIN_AREA: continue
-        d.append('M' + 'L'.join(f'{ox + x * s:.1f} {oy + y * s:.1f}' for x, y in q) + 'Z')
+        d.append(curve([(ox + x * s, oy + y * s) for x, y in q]))
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}"><rect width="{W}" height="{H}" fill="{BG}"/>'
             f'<path fill="{INK}" fill-rule="evenodd" d="{"".join(d)}"/></svg>\n')
 
