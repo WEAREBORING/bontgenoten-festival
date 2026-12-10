@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.58.2: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.59.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -10,6 +10,8 @@
   function num(el, attr, fallback) { var v = parseFloat(el.getAttribute(attr)); return isNaN(v) ? fallback : v; }
   // gradient.js staat naast site.js (zelfde versie op jsDelivr, of lokaal in de test); alleen geladen waar data-bgf-gradient staat
   var gradientSrc = document.currentScript && document.currentScript.src ? document.currentScript.src.replace(/site(\.min)?\.js/, 'gradient$1.js') : null;
+  // de coming soon-silhouetten (lineup-soon/01..10.svg) staan ook naast site.js
+  var soonSrc = document.currentScript && document.currentScript.src ? document.currentScript.src.replace(/site(\.min)?\.js.*$/, 'lineup-soon/') : null;
   var finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
   // plek op de pagina zonder transforms (offsetTop); de scheve kaarten (data-bgf-card) zouden getBoundingClientRect verschuiven
   function docTop(n) { var y = 0; for (; n; n = n.offsetParent) y += n.offsetTop; return y; }
@@ -1052,6 +1054,20 @@
   each('[data-bgf-lineup]', function (section) {
     var slider = section.querySelector('[data-bgf-lineup-slider]');
     var list = slider && slider.querySelector('.w-dyn-items');
+    // coming soon (BORING 2026-12-10, zoals Paaspop): staat het blok [data-bgf-lineup-soon] zichtbaar in de sectie (Webflow: Element
+    // settings > Visibility), dan zijn de kaarten tien silhouetten met "Coming soon" in plaats van de CMS-items (ook als die leeg is);
+    // de dagknoppen verbergt site.css. Blok verbergen = de artiesten uit het CMS terug.
+    if (slider && soonSrc && section.querySelector('[data-bgf-lineup-soon]:not(.w-condition-invisible)')) {
+      list = document.createElement('div');
+      list.className = 'lineup_list w-dyn-items';
+      list.setAttribute('role', 'list');
+      for (var n = 1; n <= 10; n++) {
+        list.insertAdjacentHTML('beforeend', '<div role="listitem" class="lineup_item" data-bgf-lineup-item=""><div class="lineup_card">'
+          + '<img class="lineup_image" alt="" src="' + soonSrc + (n < 10 ? '0' : '') + n + '.svg">'
+          + '<h3 class="lineup_name" data-bgf-lineup-name="">Coming soon</h3></div></div>');
+      }
+      (slider.querySelector('.w-dyn-list') || slider).replaceChildren(list);
+    }
     var sources = list ? [].slice.call(list.querySelectorAll('[data-bgf-lineup-item]')) : [];
     if (!sources.length) return;   // lege collectie: de lege staat van Webflow blijft
     withGsap(function (gsap) {
