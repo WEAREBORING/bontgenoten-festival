@@ -1,44 +1,98 @@
-# Generates the coming-soon silhouettes (480 x 600, black on creme) into site-code/lineup-soon/.
-import math, sys, os
-OUT = sys.argv[1]
+# Traces the coming-soon silhouettes (480 x 600 cards, black on creme) from sheets of black figures on a light background
+# (generated in Figma, file Up7Soh8HOGa2c1eVe38aRd, nodes 648:156 and 648:157). Needs ffmpeg; no other dependencies.
+# Usage: python3 make.py OUT_DIR sheet1.png sheet2.png ...  -> OUT_DIR/01.svg, 02.svg, ... (figures left to right, sheet by sheet)
+import subprocess, sys, os
+
 INK, BG = '#0C0C0C', '#F4EAE1'
+W, H, TOP = 480, 600, 0.11      # card size; space above the head as a share of the card
+UP, ISO, EPS, MIN_AREA = 2, 128, 0.45, 40  # upscale before tracing, threshold, simplify tolerance (px), smallest kept loop
 
-TORSO = ('<path d="M-20 620L-20 520C10 470 70 445 130 432C170 423 188 410 192 380L192 250L288 250L288 380'
-         'C292 410 310 423 350 432C410 445 470 470 500 520L500 620Z"/>')
-FRONT = ('<path d="M240 70C300 70 338 115 338 190C338 250 328 290 300 322C282 342 262 354 240 354C218 354 198 342 180 322'
-         'C152 290 142 250 142 190C142 115 180 70 240 70Z"/><ellipse cx="141" cy="232" rx="14" ry="28"/><ellipse cx="339" cy="232" rx="14" ry="28"/>')
-# profile facing right: skull, face (brow, nose, lips, chin), neck leaning forward
-SIDE = ('<ellipse cx="228" cy="185" rx="98" ry="112"/>'
-        '<path d="M300 120C330 140 334 170 334 190L352 236C352 244 344 246 336 248C340 256 340 268 332 276'
-        'C334 300 324 318 300 326C270 336 240 330 220 300Z"/>')
+def gray(path, vf=''):
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-vf', (vf + ',' if vf else '') + 'format=gray', '-f', 'image2pipe',
+                          '-vcodec', 'pgm', '-'], capture_output=True, check=True).stdout
+    parts = raw.split(b'\n', 3)                    # P5 / width height / 255 / data
+    w, h = map(int, parts[1].split())
+    return w, h, parts[3]
 
-def curls():
-    s = '<ellipse cx="240" cy="150" rx="122" ry="100"/>'
-    for i in range(16):
-        a = math.radians(160 + i * 220 / 15)
-        x, y = 240 + 126 * math.cos(a), 155 + 108 * math.sin(a)
-        s += f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{36 + (i % 3) * 6}"/>'
-    return s
+def figures(path):
+    w, h, px = gray(path)
+    ink_col = [sum(px[y * w + x] < ISO for y in range(h)) > 6 for x in range(w)]   # a few stray hairs do not join two figures
+    spans, start = [], None
+    for x, on in enumerate(ink_col + [False]):
+        if on and start is None: start = x
+        if not on and start is not None:
+            if x - start > 40: spans.append((start, x))   # ignore specks
+            start = None
+    out = []
+    for x0, x1 in spans:
+        rows = [y for y in range(h) if any(px[y * w + x] < ISO for x in range(x0, x1))]
+        out.append((x0, rows[0], x1, rows[-1] + 1))
+    return out
 
-# name: (head, facing left?, tilt, hair)
-FIGURES = {
-  'curls':      (FRONT, False, -4, curls()),
-  'bob':        (SIDE, True, 3, '<ellipse cx="222" cy="172" rx="108" ry="112"/><path d="M118 180L112 318C150 332 200 332 238 318L240 200Z"/>'),
-  'cap':        (SIDE, False, -3, '<ellipse cx="228" cy="150" rx="102" ry="82"/><path d="M300 146C352 136 402 148 414 168C382 180 340 182 296 184Z"/>'),
-  'headphones': (FRONT, False, 3, '<ellipse cx="240" cy="185" rx="100" ry="100"/><path d="M128 232C116 -26 364 -26 352 232" fill="none" stroke="' + INK + '" stroke-width="18"/>'
-                                  '<rect x="108" y="195" width="50" height="96" rx="22"/><rect x="322" y="195" width="50" height="96" rx="22"/>'),
-  'quiff':      (SIDE, True, -2, '<ellipse cx="220" cy="170" rx="100" ry="104"/><path d="M230 90C260 40 350 36 376 72C392 96 372 124 336 128C310 132 300 140 296 160L250 160Z"/>'),
-  'ponytail':   (SIDE, False, 4, '<ellipse cx="222" cy="176" rx="102" ry="110"/><path d="M150 120C90 120 60 180 70 250C78 310 60 360 40 400C100 380 120 320 120 270C120 220 140 170 170 140Z"/>'),
-  'bucket':     (SIDE, True, 2, '<path d="M140 150L156 78C190 58 280 58 312 78L330 150Z"/><path d="M92 188C120 130 352 130 380 188C350 172 122 172 92 188Z"/>'),
-  'space-buns': (FRONT, False, -3, '<ellipse cx="240" cy="178" rx="100" ry="110"/><circle cx="160" cy="84" r="44"/><circle cx="320" cy="84" r="44"/>'),
-  'long':       (SIDE, False, -4, '<ellipse cx="222" cy="176" rx="104" ry="112"/><path d="M128 160C100 260 110 360 90 470C150 482 210 470 240 440L250 220Z"/>'),
-  'beanie':     (SIDE, True, 4, '<ellipse cx="220" cy="148" rx="108" ry="92"/><rect x="112" y="146" width="220" height="40" rx="14"/><circle cx="138" cy="96" r="42"/>'),
-}
+def trace(w, h, px):
+    # marching squares on a padded grid, edge points interpolated at the threshold; returns closed loops
+    val = lambda x, y: 255 if x < 0 or y < 0 or x >= w or y >= h else px[y * w + x]
+    nbr = {}
+    def pt(a, b):  # point on the edge between grid points a and b
+        va, vb = val(*a), val(*b)
+        t = (ISO - va) / (vb - va)
+        return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), (min(a, b), max(a, b))
+    pts = {}
+    def link(e1, e2):
+        for p, k in (e1, e2): pts[k] = p
+        nbr.setdefault(e1[1], []).append(e2[1]); nbr.setdefault(e2[1], []).append(e1[1])
+    for y in range(-1, h):
+        for x in range(-1, w):
+            tl, tr, br, bl = (x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)
+            c = [val(*q) < ISO for q in (tl, tr, br, bl)]
+            if all(c) or not any(c): continue
+            T, R, B, L = (tl, tr), (tr, br), (bl, br), (tl, bl)
+            edges = [e for e, (p, q) in zip((T, R, B, L), ((0, 1), (1, 2), (3, 2), (0, 3))) if c[p] != c[q]]
+            if len(edges) == 2: link(pt(*edges[0]), pt(*edges[1]))
+            else:  # saddle: keep ink diagonal joined
+                if c[0]: link(pt(*T), pt(*R)); link(pt(*B), pt(*L))
+                else: link(pt(*T), pt(*L)); link(pt(*B), pt(*R))
+    loops, seen = [], set()
+    for k0 in nbr:
+        if k0 in seen: continue
+        loop, prev, k = [], None, k0
+        while k not in seen:
+            seen.add(k); loop.append(pts[k])
+            nxt = [n for n in nbr[k] if n != prev and n not in seen]
+            if not nxt: break
+            prev, k = k, nxt[0]
+        if len(loop) > 2: loops.append(loop)
+    return loops
 
-os.makedirs(OUT, exist_ok=True)
-for i, (name, (head, left, tilt, hair)) in enumerate(FIGURES.items(), 1):
-    flip = ' transform="translate(480 0) scale(-1 1)"' if left else ''
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 600"><rect width="480" height="600" fill="{BG}"/>'
-           f'<g fill="{INK}">{TORSO}<g{flip}><g transform="rotate({tilt} 240 330)">{head}{hair}</g></g></g></svg>\n')
-    open(os.path.join(OUT, f'{i:02d}.svg'), 'w').write(svg)
-    print(f'{i:02d}.svg', name, len(svg))
+def rdp(p, eps):
+    if len(p) < 3: return p
+    (x0, y0), (x1, y1) = p[0], p[-1]
+    dx, dy = x1 - x0, y1 - y0; n = (dx * dx + dy * dy) ** 0.5 or 1
+    i, d = max(((i, abs(dy * (x - x0) - dx * (y - y0)) / n) for i, (x, y) in enumerate(p)), key=lambda t: t[1])
+    return rdp(p[:i + 1], eps)[:-1] + rdp(p[i:], eps) if d > eps else [p[0], p[-1]]
+
+def area(p): return abs(sum(p[i][0] * p[i - 1][1] - p[i - 1][0] * p[i][1] for i in range(len(p)))) / 2
+
+def svg(path, box):
+    x0, y0, x1, y1 = box
+    w, h, px = gray(path, f'crop={x1 - x0}:{y1 - y0}:{x0}:{y0},scale=iw*{UP}:ih*{UP}:flags=lanczos')
+    s = min(H * (1 - TOP) / h, W * 0.96 / w)      # head at TOP (or narrower if the figure is wide), the chest cut on the bottom edge
+    ox, oy = (W - w * s) / 2, H - h * s
+    d = []
+    for loop in trace(w, h, px):
+        loop = loop[::3] if len(loop) > 60 else loop   # thin the dense marching-squares points before simplifying
+        i = max(range(len(loop)), key=lambda j: (loop[j][0] - loop[0][0]) ** 2 + (loop[j][1] - loop[0][1]) ** 2)
+        q = rdp(loop[:i + 1], EPS)[:-1] + rdp(loop[i:] + [loop[0]], EPS)[:-1]   # split at the far point: a closed loop has no chord
+        if len(q) < 3 or area(q) < MIN_AREA: continue
+        d.append('M' + 'L'.join(f'{ox + x * s:.1f} {oy + y * s:.1f}' for x, y in q) + 'Z')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}"><rect width="{W}" height="{H}" fill="{BG}"/>'
+            f'<path fill="{INK}" fill-rule="evenodd" d="{"".join(d)}"/></svg>\n')
+
+if __name__ == '__main__':
+    out, n = sys.argv[1], 0
+    for sheet in sys.argv[2:]:
+        for box in figures(sheet):
+            n += 1
+            data = svg(sheet, box)
+            open(os.path.join(out, f'{n:02d}.svg'), 'w').write(data)
+            print(f'{n:02d}.svg', box, len(data), 'bytes')
