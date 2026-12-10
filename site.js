@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.60.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.60.1: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -570,8 +570,8 @@
       startGradient(el, canvas, el.getAttribute('data-bgf-gradient') || 'bgf-hero', null,
         { maxDpr: band ? 1 : hero ? (mouse ? 2 : 1.5) : mouse ? 1.5 : 1, pointer: !band && mouse,
           // LINE-UP in het glas, ook op telefoons achter de slider (BORING 2026-12-10, terug na klant 2026-12-09). Coming soon: de slider
-          // is weg en het glas zegt het, vastgepind op twee regels, op telefoons (smal) op drie
-          below: hero && lineupSection ? (lineupSoon ? (lineup ? 'LINE-UP\nCOMING\nSOON' : 'LINE-UP\nCOMING SOON') : 'LINE-UP') : null,
+          // is weg en het glas zegt het op drie regels (BORING 2026-12-10, ook op desktop)
+          below: hero && lineupSection ? (lineupSoon ? 'LINE-UP\nCOMING\nSOON' : 'LINE-UP') : null,
           watch: lineup ? [el, lineupSection] : null });
       if (lineup) heroBehindLineup(el, canvas);
       if (hero && lineupSection) lineupSection.setAttribute('data-bgf-lineup-glass', '');   // het glas toont LINE-UP (site.css: coming soon)

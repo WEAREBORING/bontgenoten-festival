@@ -565,6 +565,9 @@ function buildSource(st, W, H, maxTex){
       return { l, r }; };
     let px = st.textSize * asp[1] * k, shift = 0;
     if (fit) { const b = ink(100), target = asp[0]*k*Math.max(.1, 1 - 2*st.fitMarginPx/W); px = 100*target/((b.r - b.l)*(st.stretchX || 1)); const c = ink(px); shift = -(c.l + c.r)/2; }
+    if (fit && lines.length > 1) { // BORING: more lines also fit the height (70% of the view), else three lines overflow a wide screen
+      ctx.font = font(px); const mm = ctx.measureText(widest), hh = ((mm.actualBoundingBoxAscent || px*.7) + (mm.actualBoundingBoxDescent || 0))*(1 + 1.12*(lines.length - 1));
+      if (hh > asp[1]*k*.7) { px *= asp[1]*k*.7/hh; const c = ink(px); shift = -(c.l + c.r)/2; } }
     const tr = (st.tracking || 0) * px;
     ctx.font = font(px); ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#fff';
     const ws = chars.map(c => ctx.measureText(c).width), tw = ws.reduce((a, b) => a + b, 0) + tr*(chars.length-1);
