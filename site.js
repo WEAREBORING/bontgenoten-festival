@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.60.1: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.61.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -151,6 +151,48 @@
     e.preventDefault();
     var form = button.closest('form');
     if (form.requestSubmit) form.requestSubmit(); else form.submit();
+  });
+
+  /* data-bgf-innercrowd="<landing page ID>" (op het formulierblok, .w-form): het formulier gaat naar Innercrowd in plaats van
+     naar Webflow. De veldnamen zijn de sleutels van de landing page (first_name, email, phone, consent_0, ...); een checkbox
+     gaat als JSON-boolean mee. Bot-bescherming (reCAPTCHA) moet op die landing page uit staan, anders weigert Innercrowd. */
+  function innercrowdPhone(v) {
+    v = v.replace(/[\s().\-]/g, '');
+    if (/^00/.test(v)) v = '+' + v.slice(2);
+    else if (/^0/.test(v)) v = '+31' + v.slice(1);   // nationaal nummer: Nederland
+    return v.replace(/^\+310/, '+31');
+  }
+  each('[data-bgf-innercrowd]', function (block) {
+    var form = block.querySelector('form'), done = block.querySelector('.w-form-done'), fail = block.querySelector('.w-form-fail');
+    var id = block.getAttribute('data-bgf-innercrowd').trim();
+    if (!form || !/^[0-9a-f-]{36}$/i.test(id)) return;
+    var failText = fail && fail.firstElementChild, generic = failText ? failText.textContent : '';
+    var messages = { phone: 'Vul een geldig telefoonnummer in, bijvoorbeeld 06 12345678.', email: 'Vul een geldig e-mailadres in.' };
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      e.stopPropagation();   // webflow.js luistert op document en zou het formulier ook naar Webflow sturen
+      if (form.getAttribute('aria-busy') === 'true') return;
+      var data = {};
+      [].forEach.call(form.elements, function (el) {
+        if (!el.name || el.type === 'submit') return;
+        data[el.name] = el.type === 'checkbox' ? el.checked : el.name === 'phone' ? innercrowdPhone(el.value) : el.value.trim();
+      });
+      form.setAttribute('aria-busy', 'true');
+      if (fail) fail.style.display = 'none';
+      fetch('https://api.innercrowd.io/api/v1/page/' + id + '/submit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data)
+      }).then(function (res) {
+        if (res.ok) { form.style.display = 'none'; if (done) done.style.display = 'block'; return; }
+        return (res.status === 422 ? res.json() : Promise.resolve({})).then(function (body) {
+          var errors = (body && body.errors) || {};
+          var key = Object.keys(messages).filter(function (k) { return errors[k]; })[0];
+          throw new Error(key ? messages[key] : res.status === 429 ? 'Te veel pogingen. Probeer het over een paar minuten opnieuw.' : generic);
+        });
+      }).catch(function (err) {
+        if (failText) failText.textContent = err && err.message && !/fetch|network/i.test(err.message) ? err.message : generic;
+        if (fail) fail.style.display = 'block';
+      }).then(function () { form.removeAttribute('aria-busy'); });
+    });
   });
 
   /* GSAP: Webflow laadt de core zelf (GSAP-integratie, 3.15). withGsap(fn, ['ScrollTrigger', ...]) laadt ontbrekende
