@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.61.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.62.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -596,6 +596,8 @@
   }
   if (liveGradient) load(gradientSrc).then(function () {
     each('[data-bgf-gradient]', function (el) {
+      // binnen een ander verloop (Global - Footer variant Licht in Section - Pre-registratie) loopt dat verloop erachter door
+      if (el.parentElement.closest('[data-bgf-gradient]')) return;
       var canvas = document.createElement('canvas');
       var still = el.querySelector(':scope > img');
       el.insertBefore(canvas, still ? still.nextSibling : el.firstChild);
@@ -864,7 +866,7 @@
   if (document.querySelector('[data-bgf-card]') && !reduce.matches) withGsap(function (gsap) {
     gsap.matchMedia().add('(min-width: 768px)', function () {
       var hero = document.querySelector('[data-bgf-hero]');
-      var panels = [].slice.call(document.querySelectorAll('[data-bgf-card]'));
+      var panels = [].slice.call(document.querySelectorAll('[data-bgf-card]')).filter(function (p) { return !p.parentElement.closest('[data-bgf-gradient]'); });
       var clear = function () { gsap.set(panels, { clearProps: 'transform' }); };
       window.ScrollTrigger.addEventListener('refreshInit', clear);
       var dim = null;
