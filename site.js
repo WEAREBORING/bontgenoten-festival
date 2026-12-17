@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.62.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.63.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -2168,4 +2168,14 @@
       });
     });
   });
+  /* data-bgf-photo-tool (pagina /image-compress): de fototool van Paaspop en Extrema, waarmee de klant een foto klaarmaakt voor
+     het CMS. photo-tool.js en photo-tool.css staan naast site.js en worden alleen hier geladen, zodat bezoekers ze nooit ophalen. */
+  if (gradientSrc && document.querySelector('[data-bgf-photo-tool]')) {
+    var toolSrc = gradientSrc.replace(/gradient(\.min)?\.js/, 'photo-tool$1.js');
+    var toolCss = document.createElement('link');
+    toolCss.rel = 'stylesheet';
+    toolCss.href = toolSrc.replace(/\.js$/, '.css');
+    document.head.appendChild(toolCss);
+    import(toolSrc).then(function (m) { m.default({ ready: ready }); }, function (e) { console.error('[bgf] photo-tool', e); });
+  }
 })();

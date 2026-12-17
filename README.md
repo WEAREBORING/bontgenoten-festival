@@ -7,6 +7,7 @@ De eigen CSS en JavaScript van de Webflow-site van Bontgenoten Festival. Webflow
 | `site.css` | vloeiende root-fontgrootte, rich text, focus, en verder alleen wat Webflow niet zelf kan | site-head, als `<link>` |
 | `site.js` | attribuutmodules (`data-bgf-*`) | site-footer, als `<script>` |
 | `gradient.js` | het jubileumverloop van ODB (WebGL2-engine, met toestemming van ODB), alleen geladen door `site.js` waar `data-bgf-gradient` staat | niet: site.js laadt `gradient.min.js` van dezelfde tag |
+| `photo-tool.js` + `photo-tool.css` | de fototool (van Paaspop en Extrema) op /image-compress: maakt een foto klaar voor het CMS (AVIF op maat, in de browser), alleen geladen door `site.js` waar `data-bgf-photo-tool` staat | niet: site.js laadt `photo-tool.min.js` en `photo-tool.min.css` van dezelfde tag |
 | `test/index.html` | lokale testpagina voor alle modules | niet |
 
 De repository is publiek: zet er nooit sleutels, tokens of interne documentatie in.
