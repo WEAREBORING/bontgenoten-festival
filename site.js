@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.63.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.64.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -1699,7 +1699,7 @@
   });
 
   /* data-bgf-accordion (de lijst) met data-bgf-accordion-item > data-bgf-accordion-trigger (button) + data-bgf-accordion-panel:
-     één vraag tegelijk open, de eerste staat open. Het in- en uitklappen is css (site.css); zonder JS staat alles open. */
+     één vraag tegelijk open, bij het laden staat alles dicht (BORING 2026-12-21). Het in- en uitklappen is css (site.css); zonder JS staat alles open. */
   each('[data-bgf-accordion]', function (list, n) {
     var items = [].slice.call(list.querySelectorAll('[data-bgf-accordion-item]'));
     var parts = items.map(function (item, i) {
@@ -1727,7 +1727,7 @@
       });
     };
     parts.forEach(function (p) { p.trigger.addEventListener('click', function () { open(p); }); });
-    if (parts.length) open(parts[0]);
+    open(null);
     list.setAttribute('data-bgf-ready', '');
     // pas na de eerste paint animeren, anders klappen alle antwoorden zichtbaar dicht bij het laden
     requestAnimationFrame(function () { requestAnimationFrame(function () { list.setAttribute('data-bgf-animate', ''); }); });
