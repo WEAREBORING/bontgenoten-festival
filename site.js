@@ -1,4 +1,4 @@
-/* Bontgenoten Festival site.js v1.64.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
+/* Bontgenoten Festival site.js v1.65.0: attribuutmodules. Bron: site.js in WEAREBORING/bontgenoten-festival. Elke module start alleen als zijn attribuut of class op de pagina staat. */
 (function () {
   'use strict';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -613,12 +613,10 @@
       if (lineup) canvas.setAttribute('data-bgf-fixed', '');   // vóór de start: de engine meet de canvas (schermgroot)
       startGradient(el, canvas, el.getAttribute('data-bgf-gradient') || 'bgf-hero', null,
         { maxDpr: band ? 1 : hero ? (mouse ? 2 : 1.5) : mouse ? 1.5 : 1, pointer: !band && mouse,
-          // LINE-UP in het glas, ook op telefoons achter de slider (BORING 2026-12-10, terug na klant 2026-12-09). Coming soon: de slider
-          // is weg en het glas zegt het op drie regels (BORING 2026-12-10, ook op desktop)
-          below: hero && lineupSection ? (lineupSoon ? 'LINE-UP\nCOMING\nSOON' : 'LINE-UP') : null,
+          // LINE-UP in het glas, ook op telefoons achter de slider (BORING 2026-12-10, terug na klant 2026-12-09)
+          below: hero && lineupSection ? 'LINE-UP' : null,
           watch: lineup ? [el, lineupSection] : null });
       if (lineup) heroBehindLineup(el, canvas);
-      if (hero && lineupSection) lineupSection.setAttribute('data-bgf-lineup-glass', '');   // het glas toont LINE-UP (site.css: coming soon)
       if (marquee) bandText(el, canvas);
       // [data-bgf-gradient-focus] (footer: het CTA-blok): de 10 staat midden achter dat blok in plaats van midden in de hele sectie (BORING 2026-12-02)
       var focus = el.querySelector('[data-bgf-gradient-focus]'), focusW = 0;
@@ -809,8 +807,6 @@
        below: 'LINE-UP', zie data-bgf-gradient); geen blur
      De stroken blijven in beide standen staan. Reduced motion: niets. */
   var lineupSection = document.querySelector('[data-bgf-lineup]');
-  // coming soon: het blok [data-bgf-lineup-soon] staat zichtbaar in de line-up (Webflow: Element settings > Visibility)
-  var lineupSoon = !!(lineupSection && lineupSection.querySelector('[data-bgf-lineup-soon]:not(.w-condition-invisible)'));
   if (document.querySelector('[data-bgf-hero]') && !reduce.matches) withGsap(function (gsap) {
     var lerp = function (a, b, t) { return a + (b - a) * t; };
     each('[data-bgf-hero]', function (hero) {
@@ -1091,6 +1087,8 @@
      plekken). Slepen (met inertie), pijltjes, toetsen en klikken op een zijkaart draaien de rij;
      hij loopt rond (korte lijsten worden herhaald tot er minstens 10 kaarten zijn). De naam van de artiest in het midden staat in
      [data-bgf-lineup-info] (creme blok met naam, toevoeging en genre). Dagknoppen [data-bgf-lineup-day] filteren.
+     Coming soon (BORING 2026-12-23): prop Toon namen uit = Webflow laat naam, toevoeging en genre uit de pagina; dezelfde slider zonder
+     naamblok en genre.
      Reduced motion: geen inertie en geen animaties, wel alles bedienbaar. De maten staan in site.css ([data-bgf-lineup-ready]).
      TIJDELIJK, test (klant 2026-12-09): ?lineupscroll = de sectie blijft staan (pin) en scrollen draait de rij, 0.3 schermhoogte per
      artiest, van de eerste tot de laatste (geen lus); 25 kaarten (de voorbeeldartiesten herhaald, teller 01/25). Slepen staat dan uit,
@@ -1099,12 +1097,10 @@
   each('[data-bgf-lineup]', function (section) {
     var slider = section.querySelector('[data-bgf-lineup-slider]');
     var list = slider && slider.querySelector('.w-dyn-items');
-    // coming soon (BORING 2026-12-10): geen slider; de kop krijgt een tweede regel en site.css verbergt slider, dagen en navigatie.
-    // Waar het live glas de tekst tekent (data-bgf-lineup-glass) staat "LINE-UP / COMING SOON" daar en is de kop onzichtbaar
-    if (lineupSoon) { var title = section.querySelector('.lineup_title'); if (title) title.insertAdjacentHTML('beforeend', '<br>Coming soon'); return; }
     var sources = list ? [].slice.call(list.querySelectorAll('[data-bgf-lineup-item]')) : [];
     if (!sources.length) return;   // lege collectie: de lege staat van Webflow blijft
     withGsap(function (gsap) {
+      var NO_NAME = 'Artiest nog niet bekend';   // coming soon, voor schermlezers
       var txt = function (el, sel) { var n = el.querySelector(sel); return n ? n.textContent.trim() : ''; };
       var artists = sources.map(function (item) {
         return { node: item, name: txt(item, '[data-bgf-lineup-name]'), tag: txt(item, '[data-bgf-lineup-tag]'),
@@ -1177,7 +1173,7 @@
           var face = card.querySelector('.lineup_card') || card;
           face.setAttribute('role', 'button');
           face.setAttribute('tabindex', '-1');
-          face.setAttribute('aria-label', a.name + (a.tag ? ' (' + a.tag + ')' : '') + (a.genre ? ', ' + a.genre : ''));
+          face.setAttribute('aria-label', (a.name || NO_NAME) + (a.tag ? ' (' + a.tag + ')' : '') + (a.genre ? ', ' + a.genre : ''));
           var img = card.querySelector('img');
           if (img) { img.setAttribute('draggable', 'false'); img.loading = 'eager'; if (img.decode) img.decode().catch(function () {}); }
           cards.push(card);
@@ -1247,6 +1243,7 @@
       }
       function nameIn(at) {
         var n = cards.length, p = at === undefined ? Math.round(pos) : at, a = ring[((p % n) + n) % n];
+        if (!a.name) { gsap.set(info, { opacity: 0 }); return; }   // coming soon
         if (shown === a && gsap.getProperty(info, 'opacity') === 1) return;
         shown = a;
         if (split) { split.revert(); split = null; }
@@ -1275,7 +1272,7 @@
         var face = cards[slot].querySelector('.lineup_card') || cards[slot];
         if (hadFocus) face.focus({ preventScroll: true });   // toetsenbord blijft op de kaart in het midden
         var a = ring[slot], uniq = ring.filter(function (x, i) { return ring.indexOf(x) === i; });
-        live.textContent = a.name + ', ' + (uniq.indexOf(a) + 1) + ' van ' + uniq.length;
+        live.textContent = (a.name || NO_NAME) + ', ' + (uniq.indexOf(a) + 1) + ' van ' + uniq.length;
         render(true); nameIn(target);
       }
       function goTo(t) {
